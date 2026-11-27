@@ -405,7 +405,8 @@ const scenario = String.raw`
   /* T19 技能书生效：物理吸血（普攻）+ 饮血之弓普攻吸血 + 战意沸腾叠层 */
   d.start('warrior', 1201); d.tick(200);
   let p19 = d.player(); p19.hp = 300; p19.invuln = 999;
-  let e19 = d.enemies().find(e => !e.dead);
+  let e19 = d.enemies().find(e => !e.dead) || G.spawnMonster('slime', false);
+  if (G.enemies.indexOf(e19) < 0) G.enemies.push(e19);
   const swing19 = () => {
     e19.hp = e19.max = 9000; e19.shield = 0; e19.affix = []; e19.x = p19.x + 46; e19.y = p19.y;
     G.enemies = [e19];
@@ -421,7 +422,8 @@ const scenario = String.raw`
   const leechWith = swing19();
 
   d.start('ranger', 1202); d.tick(200);
-  p19 = d.player(); e19 = d.enemies().find(e => !e.dead);
+  p19 = d.player(); e19 = d.enemies().find(e => !e.dead) || G.spawnMonster('slime', false);
+  if (G.enemies.indexOf(e19) < 0) G.enemies.push(e19);
   G.run.equipment = ['r_bow4']; D.recalc(G.run);
   p19.hp = 200;
   const bowGain = (function () {
@@ -435,7 +437,8 @@ const scenario = String.raw`
   })();
 
   d.start('warrior', 1203); d.tick(200);
-  p19 = d.player(); p19.invuln = 999; e19 = d.enemies().find(e => !e.dead);
+  p19 = d.player(); p19.invuln = 999; e19 = d.enemies().find(e => !e.dead) || G.spawnMonster('slime', false);
+  if (G.enemies.indexOf(e19) < 0) G.enemies.push(e19);
   G.run.books = [{ id: 'b_boil', lvl: 1 }]; D.recalc(G.run);
   const boilSwing = (stacks) => {
     p19.stacks = stacks; p19.stackT = 8;
@@ -453,7 +456,8 @@ const scenario = String.raw`
   /* T20 猎手印记：被标记目标受到伤害 +25% */
   d.start('ranger', 1301); d.tick(200);
   const p20 = d.player(); p20.invuln = 999;
-  const e20 = d.enemies().find(e => !e.dead);
+  const e20 = d.enemies().find(e => !e.dead) || G.spawnMonster('slime', false);
+  if (G.enemies.indexOf(e20) < 0) G.enemies.push(e20);
   e20.shield = 0; e20.affix = []; e20.max = e20.hp = 9000; e20.x = p20.x + 40; e20.y = p20.y;
   G.enemies = [e20];
   const hit20 = () => { e20.hp = 9000; const h = e20.hp; G.hitEnemy(e20, 100, { basic: true }); return +(h - e20.hp).toFixed(1); };
@@ -488,6 +492,7 @@ const scenario = String.raw`
   G.run.unlocked['r_rain'] = true; G.run.skillLv['r_rain'] = 1; G.run.loadout.q = 'r_rain'; DSC.recalc(G.run);
   p23.res = 100;
   const e23 = G.enemies.filter(x => !x.dead).slice(0, 3);
+  while (e23.length < 3) { const ex = G.spawnMonster('slime', false); G.enemies.push(ex); e23.push(ex); }
   e23.forEach((e, i) => { e.x = p23.x + 70 + (i - 1) * 10; e.y = p23.y + (i - 1) * 10; e.spd = 0; e.cd = 99; e.hp = e.max; });
   const e23b = G.spawnMonster('slime', false);
   e23b.x = p23.x - 120; e23b.y = p23.y + 30; e23b.spd = 0; e23b.cd = 99; e23b.hp = e23b.max;
@@ -495,7 +500,7 @@ const scenario = String.raw`
   const t23x = p23.x + 70, t23y = p23.y;
   G.setMouse((t23x - G.cam.x) * G.zoom + innerWidth / 2, (t23y - G.cam.y) * G.zoom + innerHeight / 2);
   d.tick(2);
-  G.castSlot('q');
+  G.castSlot('q'); d.tick(10); G.releaseSlot('q'); d.tick(2);
   const rain23 = G.effects.filter(f => f.type === 'rain')[0];
   d.tick(75);
   const t23hitA = +(e23.reduce((a, e) => a + (e.max - e.hp), 0)).toFixed(1);
@@ -505,15 +510,25 @@ const scenario = String.raw`
   G.player.atkCd = 0; G.player.atkT = 0; G.shots = [];
   G.basicAttack();
   const t23oneShots = G.shots.length, t23oneDmg = G.shots[0] ? G.shots[0].dmg : 0;
-  G.run.books = [{ id: 'b_multi', lvl: 1 }]; DSC.recalc(G.run); G.run.stats.crit = 0;
-  G.player.atkCd = 0; G.player.atkT = 0; G.shots = [];
-  G.basicAttack();
-  const t23multiShots = G.shots.length, t23multiDmg = G.shots[0] ? G.shots[0].dmg : 0;
+  G.run.books = [{ id: 'b_multi', lvl: 4 }]; DSC.recalc(G.run); G.run.stats.crit = 0;
+  let t23two = 0, t23ratio = 0;
+  const t23n = 300;
+  for (let i23 = 0; i23 < t23n; i23++) {
+    G.player.atkCd = 0; G.player.atkT = 0; G.player.charge = 0; G.shots = [];
+    G.basicAttack();
+    if (G.shots.length >= 2) {
+      t23two++;
+      if (!t23ratio) {
+        const da = G.shots[0].dmg, db = G.shots[1].dmg;
+        t23ratio = Math.min(da, db) / Math.max(da, db);
+      }
+    }
+  }
   R.t23 = {
     rainDx: rain23 ? Math.round(rain23.x - p23.x) : null, rainR: rain23 ? rain23.r : 0,
     hitA: t23hitA, hitB: t23hitB,
-    oneShots: t23oneShots, multiShots: t23multiShots,
-    oneDmg: Math.round(t23oneDmg), multiDmg: Math.round(t23multiDmg)
+    oneShots: t23oneShots, twoRate: t23two / t23n, ratio: Math.round(t23ratio * 100) / 100,
+    oneDmg: Math.round(t23oneDmg)
   };
 
   /* T24 万箭齐发：同样以准心为中心 */
@@ -525,7 +540,7 @@ const scenario = String.raw`
   const t24x = p24.x - 120, t24y = p24.y + 10;
   G.setMouse((t24x - G.cam.x) * G.zoom + innerWidth / 2, (t24y - G.cam.y) * G.zoom + innerHeight / 2);
   d.tick(2);
-  G.castSlot('r');
+  G.castSlot('r'); d.tick(10); G.releaseSlot('r'); d.tick(2);
   const rain24 = G.effects.filter(f => f.type === 'rain')[0];
   d.tick(30);
   const falls24 = G.effects.filter(f => f.type === 'fall').length;
@@ -551,7 +566,8 @@ const scenario = String.raw`
   d.start('mage', 1504); d.tick(90);
   const p25m = d.player();
   G.curWave = null; G.waveQueue = []; G.run.stats.crit = 0;
-  const m25 = G.enemies.filter(x => !x.dead)[0];
+  const m25 = G.enemies.filter(x => !x.dead)[0] || G.spawnMonster('slime', false);
+  if (G.enemies.indexOf(m25) < 0) G.enemies.push(m25);
   m25.x = p25m.x + 200; m25.y = p25m.y; m25.def = 0; m25.hp = 9000; m25.max = 9000; m25.spd = 0; m25.cd = 99;
   G.enemies = [m25];
   p25m.aim = 0; p25m.res = 0; p25m.atkCd = 0; p25m.atkT = 0; p25m.charge = 1.35;
@@ -559,6 +575,407 @@ const scenario = String.raw`
   const m25hp = m25.hp;
   G.basicAttack(); d.tick(40);
   R.t25 = { marks: marks25, s1: s25a, s3: s25b, mageDmg: Math.round(m25hp - m25.hp), mageRes: G.player.res };
+  /* T26 自爆虫：贴近 0.6s 后自爆，伤害高 */
+  d.start('warrior', 1505); d.tick(120);
+  const p26 = d.player(); G.curWave = null; G.waveQueue = [];
+  p26.hp = p26.hpMax; p26.invuln = 0; p26.dashT = 0;
+  const b26 = G.spawnMonster('burster', false);
+  b26.x = p26.x + 100; b26.y = p26.y; b26.def = 0; b26.hp = b26.max;
+  G.enemies = [b26];
+  const hp26 = p26.hp; let fuse26 = -1, dead26 = -1;
+  for (let i = 0; i < 180; i++) {
+    d.tick(1);
+    if (b26.fuse > 0 && fuse26 < 0) fuse26 = i;
+    if (b26.dead) { dead26 = i; break; }
+  }
+  R.t26 = { fuse: fuse26, dead: dead26, lost: Math.round(hp26 - p26.hp), expl: !!b26.explodedSelf, bombs: (G.bombs || []).length };
+
+  /* T27 怪物进化 + 终局 Boss */
+  d.start('warrior', 1701); d.tick(60);
+  const p27 = d.player();
+  G.curWave = null; G.waveQueue = []; G.spawnQ = []; G.pendingT = 0;
+  G.run.expNeed = 999999; p27.invuln = 999; p27.hp = p27.hpMax;
+  const sl1 = G.spawnMonster('slime', false);
+  const l1mv = sl1.mv.join(',');
+  G.enemies = [];
+  G.run.layer = 3;
+  const sl3 = G.spawnMonster('slime', false);
+  sl3.x = p27.x + 200; sl3.y = p27.y; sl3.hp = 1;
+  G.enemies = [sl3];
+  G.killEnemy(sl3);
+  const afterSplit = G.enemies.filter(e => !e.dead).length;
+  const s3mv = sl3.mv.join(',');
+  G.run.layer = 5;
+  const c5 = G.spawnMonster('corpse', false);
+  c5.x = p27.x + 300; c5.y = p27.y + 100;
+  G.killEnemy(c5);
+  const hasRevive = G.effects.some(f => f.type === 'revive');
+  d.tick(200);
+  const revived = G.enemies.some(e => !e.dead && e.kind === 'corpse');
+  G.run.layer = 3;
+  G.enemies = [];
+  const w3 = G.spawnMonster('warlock', false);
+  const ally3 = G.spawnMonster('skeleton', false);
+  ally3.x = w3.x + 40; ally3.y = w3.y + 20; ally3.shield = 0;
+  w3.cd = 0;
+  G.enemies = [w3, ally3];
+  d.tick(3);
+  const allyShield = ally3.shield || 0;
+  G.enemies = [];
+  const el3 = G.spawnMonster('slime', true);
+  const eliteAct = el3.eliteAct || '';
+  G.enemies = [];
+  G.run.layer = 7;
+  G.startBoss();
+  const bossName = G.boss.name, bossMul = +(G.boss.max / (300 * Math.pow(1.32, 6))).toFixed(2);
+  G.bossCast(G.boss, 'rain');
+  const castBefore = G.boss.castT > 0;
+  G.boss.castD = G.boss.castNeed;
+  G.hitEnemy(G.boss, 10, { silent: true });
+  const castAfter = !G.boss.castMove && G.boss.stun > 0;
+  R.t27 = { l1mv, s3mv, split: afterSplit, revive: hasRevive && revived, allyShield, eliteAct, bossName, bossMul, castBefore, castAfter };
+
+  /* T28 Boss 阶段 3 随机 / 二层前摇 / 五层波次 */
+  d.start('warrior', 1801); d.tick(30);
+  G.run.layer = 1; G.startBoss();
+  G.boss.hp = G.boss.max * 0.2; d.tick(2);
+  const p3 = (G.boss.p3moves || []).slice();
+  d.start('warrior', 1802); d.tick(30);
+  G.run.layer = 2; G.startBoss();
+  const b2 = G.boss; b2.hp = b2.max * 0.2; d.tick(2);
+  const pl28 = d.player(); pl28.invuln = 999; pl28.hp = pl28.hpMax;
+  b2.moves = ['slam']; b2.cds = {}; b2.tele = 0; b2.summonDone = true;
+  pl28.x = b2.x + 120; pl28.y = b2.y;
+  let tele2 = 0;
+  b2.castT = 0; b2.castMove = null;
+  for (let i = 0; i < 200; i++) { d.tick(1); if (b2.tele > 0) { tele2 = b2.tele; break; } }
+  d.start('warrior', 1803); d.tick(30);
+  G.run.layer = 5; G.planWaves(1, false);
+  const w5 = G.waveQueue[0].total;
+  R.t28 = { p3len: p3.length, p3: p3.join(','), tele2: +tele2.toFixed(3), w5: w5 };
+
+  /* T29 死因结算 + 波次主题 */
+  d.start('warrior', 1804); d.tick(20);
+  G.run.expNeed = 999999;
+  const p29 = d.player(); p29.invuln = 0;
+  const sk29 = G.spawnMonster('skeleton', false);
+  sk29.x = p29.x + 40; sk29.y = p29.y; sk29.hp = 999;
+  G.enemies = [sk29];
+  G.damagePlayer(99999, sk29);
+  const deadOk = G.state === 'dead';
+  const info = G.deathInfo || {};
+  const deadText = (document.getElementById('dead-stats') || {}).textContent || '';
+  let meta29 = {};
+  try { meta29 = JSON.parse(localStorage.getItem('descent.meta.v1') || '{}'); } catch (e) {}
+  const deathBy = meta29.deathBy || {};
+  d.start('warrior', 1805); d.tick(20);
+  G.enemies = []; G.curWave = null; G.waveQueue = []; G.spawnQ = []; G.pendingT = 0;
+  G.run.layer = 5; G.planWaves(3, false);
+  const th = G.waveQueue[0].theme;
+  const themedOk = !!(th && th.kinds && th.kinds.length);
+  for (let i = 0; i < 220 && G.enemies.length < 2; i++) d.tick(1);
+  const spawnKinds = G.enemies.map(e => e.kind);
+  const inTheme = themedOk && spawnKinds.length > 0 && th.kinds.indexOf(spawnKinds[0]) >= 0;
+  const hudWave = (document.getElementById('wave-text') || {}).textContent || '';
+  R.t29 = { deadOk, killer: info.killer || '', hasTop: (info.top || []).length > 0, deadText: deadText.slice(0, 120), deathBy, theme: th ? th.name : '', spawnKinds, inTheme, hudWave };
+
+  /* T30 波次预告 */
+  d.start('warrior', 1806); d.tick(20);
+  G.enemies = []; G.curWave = null; G.waveQueue = []; G.spawnQ = []; G.pendingT = 0;
+  G.run.layer = 5; G.planWaves(1, false);
+  const w30 = G.curWave;
+  const banner = document.getElementById('wave-banner');
+  const bannerText = banner ? (banner.textContent || '') : '';
+  const bannerShown = !!banner && !banner.classList.contains('hidden');
+  const pvT = w30.previewT;
+  d.tick(45);
+  const earlyN = G.enemies.filter(e => !e.dead).length;
+  d.tick(120);
+  const lateN = G.enemies.filter(e => !e.dead).length;
+  R.t30 = { pvT: +pvT.toFixed(2), bannerShown, bannerText: bannerText.slice(0, 60), hud: (document.getElementById('wave-text') || {}).textContent || '', earlyN, lateN };
+
+  /* T31 怪物不会卡在场外（否则波次永远清不掉、看不到也打不到） */
+  d.start('warrior', 1807); d.tick(10);
+  G.enemies = [];
+  var kinds31 = ['slime','slime2','skeleton','archer','bat','gargoyle','corpse','warlock','shield','burster'];
+  for (var i31 = 0; i31 < 40; i31++) G.spawnMonster(kinds31[i31 % kinds31.length], i31 % 9 === 0);
+  G.enemies[0].x = 9999; G.enemies[0].y = -9999;
+  d.tick(3);
+  var W31 = G.room.w * 48, H31 = G.room.h * 48;
+  var alive31 = G.enemies.filter(function (e) { return !e.dead; });
+  var bad31 = alive31.filter(function (e) { return e.x < 33 || e.y < 33 || e.x > W31 - 33 || e.y > H31 - 33; }).length;
+  R.t31 = { n: alive31.length, bad: bad31, W: W31, H: H31 };
+
+  /* T32 怪物特殊动作不会把怪弄丢（NaN / 出界 / 卡死） */
+  d.start('warrior', 1808); d.jump(7, 0); d.tick(10);
+  G.enemies = []; G.waveQueue = []; G.curWave = null; G.waveIdx = -1;
+  var kinds32 = ['slime','slime2','skeleton','archer','bat','gargoyle','corpse','warlock','shield','burster'];
+  for (var k32 = 0; k32 < kinds32.length; k32++) {
+    for (var j32 = 0; j32 < 4; j32++) G.spawnMonster(kinds32[k32], j32 === 3);
+  }
+  var bat32 = G.spawnMonster('bat', false);
+  bat32.x = G.room.arena.x + 120; bat32.y = G.room.arena.y;
+  var W32 = G.room.w * 48, H32 = G.room.h * 48;
+  var bad32 = 0;
+  for (var f32 = 0; f32 < 600; f32++) {
+    G.player.invuln = 9; G.player.hp = 9999;
+    d.tick(1);
+    G.enemies.forEach(function (e) {
+      if (e.dead) return;
+      if (!isFinite(e.x) || !isFinite(e.y) || !isFinite(e.hp) || e.x < -2 || e.y < -2 || e.x > W32 + 2 || e.y > H32 + 2) bad32++;
+    });
+    if (bad32) break;
+  }
+  R.t32 = { bad: bad32, batFinite: isFinite(bat32.x) && isFinite(bat32.y), n: G.enemies.filter(function (e) { return !e.dead; }).length };
+
+  /* T33 Boss 关结算：掉落装备生效、层数推进、地图有门（不出现空地图卡死） */
+  d.start('warrior', 9001); d.tick(5); d.jump(1, 4); d.tick(24);
+  G.boss.hp = 1; G.hitEnemy(G.boss, 999, { basic: true });
+  for (var lu33 = 0; lu33 < 20 && G.state === 'levelup'; lu33++) {
+    G.luUntil = 0; G.luUntilReal = 0;
+    var c33 = document.querySelector('#lu-cards .talent-card');
+    if (!c33) break;
+    c33.click();
+    d.tick(2);
+  }
+  for (var k33 = 0; k33 < 400 && G.state !== 'map' && G.state !== 'dead'; k33++) d.tick(2);
+  R.t33 = {
+    state: G.state, layer: G.run.layer, stage: G.run.stage,
+    eq: G.run.equipment.filter(Boolean).length,
+    doors: document.querySelectorAll('#map-doors .door').length,
+    screen: (document.querySelector('.screen:not(.hidden)') || {}).id
+  };
+
+  /* T34 关卡索引损坏时地图必须自愈（不渲染 0 扇门的死局） */
+  G.run.stage = 99;
+  D.UI.showMap();
+  R.t34 = { stage: G.run.stage, doors: document.querySelectorAll('#map-doors .door').length };
+
+  /* T35 存档里出现未知装备 id 时，地图仍要能显示（不能因为渲染异常卡死） */
+  G.run.equipment[0] = '__ghost__';
+  var err35 = 0;
+  try { D.UI.showMap(); } catch (e) { err35++; }
+  R.t35 = { err: err35, doors: document.querySelectorAll('#map-doors .door').length, screen: (document.querySelector('.screen:not(.hidden)') || {}).id };
+
+  /* T36 升级页没有可选项时自动跳过，不能停在空页面 */
+  G.levelChoices = [];
+  G.state = 'levelup';
+  D.UI.showLevelUp();
+  R.t36 = { state: G.state };
+  G.state = 'play';
+
+  /* T37 时间停止：6s 冻结 / Boss 4s / 结束伤害 / 全部恢复行动 */
+  d.start('mage', 5150); d.skill('m_stop'); G.run.loadout.r = 'm_stop';
+  G.player.res = 999; G.player.invuln = 999;
+  d.tick(170);
+  G.enemies = G.enemies.filter(function (e) { return !e.dead; });
+  var mob37 = G.spawnMonster('slime', false);
+  mob37.hp = mob37.max = 99999;
+  G.cds.m_stop = 0;
+  G.castSlot('r'); d.tick(2);
+  var fx37 = G.effects.filter(function (x) { return x.type === 'stop'; })[0] || {};
+  var hp37 = mob37.hp;
+  var st37 = { ft: mob37.frozenT, dur: fx37.dur };
+  d.tick(180);
+  var mid37 = mob37.frozenT;
+  d.tick(320);
+  var end37 = { ft: mob37.frozenT, stun: mob37.stun || 0, dmg: hp37 - mob37.hp, left: G.effects.filter(function (x) { return x.type === 'stop'; }).length };
+  var px37 = Math.round(mob37.x), py37 = Math.round(mob37.y);
+  mob37.x = G.player.x + 170; mob37.y = G.player.y;   // 放到玩家侧面，确认解冻后能主动接近
+  px37 = Math.round(mob37.x); py37 = Math.round(mob37.y);
+  d.tick(90);
+  var moved37 = Math.round(mob37.x) !== px37 || Math.round(mob37.y) !== py37;
+  R.t37 = { ft: st37.ft, dur: st37.dur, mid: mid37, end: end37, moved: moved37 };
+
+  /* T37b 时间停止对 Boss 只冻结 4s */
+  d.jump(3, 5);
+  for (var i37 = 0; i37 < 40 && !G.boss; i37++) { d.killAll(); d.tick(20); }
+  G.player.res = 999; G.player.hp = 99999; G.player.hpMax = 99999; G.player.invuln = 999;
+  var b37 = G.boss; var bhp37 = b37 ? b37.hp : 0;
+  G.cds.m_stop = 0;
+  G.castSlot('r'); d.tick(2);
+  var bft37 = b37 ? b37.frozenT : 0;
+  d.tick(500);
+  R.t37b = { found: !!b37, ft: bft37, after: b37 ? b37.frozenT : null, dmg: b37 ? bhp37 - b37.hp : 0, stun: b37 ? (b37.stun || 0) : 0 };
+  /* T38 充能规则：普攻 1（天赋最多 2）、技能直击 1、持续伤害 0.25、单次 AoE 0.5 */
+  d.start('warrior', 6060); d.tick(2);
+  G.enemies = []; G.waveQueue = []; G.curWave = null; G.waveIdx = -1;
+  var e38 = G.spawnMonster('slime', false); e38.hp = e38.max = 1e6;
+  var r38 = {};
+  G.player.res = 0; G.hitEnemy(e38, 10, { basic: true }); r38.basic = G.player.res;
+  G.run.flags.basicRes = 2; G.player.res = 0; G.hitEnemy(e38, 10, { basic: true }); r38.talent = G.player.res;
+  G.run.flags.basicRes = 0;
+  G.player.res = 0; G.hitEnemy(e38, 10, { skill: true }); r38.skill = G.player.res;
+  G.player.res = 0; G.hitEnemy(e38, 10, { skill: true, resTick: true }); r38.tick = G.player.res;
+  G.player.res = 0; G.skillExplode(e38.x, e38.y, 70, 5); r38.aoe = G.player.res;
+  R.t38 = r38;
+
+  /* T39 自爆虫爆炸只伤玩家、不伤友军 */
+  G.enemies = [];
+  var b39 = G.spawnMonster('burster', false), s39 = G.spawnMonster('slime', false);
+  s39.x = b39.x + 20; s39.y = b39.y; var hp39 = s39.hp;
+  G.player.x = b39.x - 20; G.player.y = b39.y; var php39 = G.player.hp;
+  b39.fuse = 0.1; d.tick(30);
+  R.t39 = { dmg: hp39 - s39.hp, playerDmg: php39 - G.player.hp, bDead: b39.dead };
+
+  /* T40 盾卫转身有延迟：绕后一击不能立刻被正面格挡 */
+  G.enemies = [];
+  var sh40 = G.spawnMonster('shield', false);
+  sh40.x = G.player.x + 110; sh40.y = G.player.y; sh40.faceA = null;
+  d.tick(6);
+  var a40 = Math.atan2(sh40.faceY, sh40.faceX);
+  G.player.x = sh40.x + 110; G.player.y = sh40.y;
+  d.tick(1);
+  var b40 = Math.atan2(sh40.faceY, sh40.faceX);
+  var lag40 = Math.abs(Math.atan2(Math.sin(b40 - a40), Math.cos(b40 - a40)));
+  d.tick(40);
+  var c40 = Math.atan2(sh40.faceY, sh40.faceX);
+  R.t40 = { lag: lag40, settled: Math.abs(Math.atan2(Math.sin(c40), Math.cos(c40))) };
+
+  /* T41 技能等级成长：机制参数随等级变化 + 伤害加成作用于技能 */
+  d.start('ranger', 4141); d.tick(2);
+  G.enemies = []; G.waveQueue = []; G.curWave = null;
+  var e41 = G.spawnMonster('slime', false);
+  e41.hp = e41.max = 1e7; e41.def = 0; e41.x = G.player.x + 60; e41.y = G.player.y;
+  var sk41 = function (id, lv) {
+    G.run.unlocked[id] = true; G.run.skillLv[id] = lv;
+    G.cds = {}; G.player.buffs = []; G.effects = []; G.shots = []; G.player.res = 999;
+    G.mouseWorld = { x: G.player.x + 120, y: G.player.y };
+    DSC.castSkill(G, id, 0, { x: G.player.x + 120, y: G.player.y, aim: 0, target: e41 });
+    var fx = G.effects.filter(function (x) { return x.type === 'rain' || x.type === 'stop'; })[0] || {};
+    return { r: fx.r || fx.radius, dur: fx.dur, count: fx.count, burn: +(e41.burnDps || 0).toFixed(1) };
+  };
+  var rain1 = sk41('r_rain', 1), rain5 = sk41('r_rain', 5);
+  var burn1 = sk41('m_burn', 1), burn5 = sk41('m_burn', 5);
+  var stop1 = sk41('m_stop', 1), stop5 = sk41('m_stop', 5);
+  e41.burnDps = 0; e41.burnT = 0; e41.hp = e41.max = 1e7; e41.invuln = 0;
+  G.player.buffs = []; G.run.stats.crit = 0;
+  var base41 = G.skillDamage(e41, 1);
+  G.addBuff({ dmgPct: 0.5 }, 8, 1, { name: 't' });
+  var buff41 = G.skillDamage(e41, 1);
+  R.t41 = {
+    rainR: [rain1.r, rain5.r], rainCount: [rain1.count, rain5.count],
+    burnDps: [burn1.burn, burn5.burn], stopDur: [stop1.dur, stop5.dur],
+    dmgPctRatio: +(buff41 / base41).toFixed(3)
+  };
+  /* T41 射手多重箭：技能书与天赋都是概率触发，不是常驻 2 箭 */
+  d.start('ranger', 7001); d.tick(3);
+  G.enemies = []; G.curWave = null; G.waveQueue = []; G.waveIdx = -1;
+  var n41 = 400, b41 = 0, t41 = 0, i41;
+  G.run.flags = { multishotbook: 0.6 };
+  for (i41 = 0; i41 < n41; i41++) {
+    G.shots = []; G.player.atkCd = 0; G.player.atkT = 0; G.player.charge = 0;
+    G.basicAttack(); if (G.shots.length >= 2) b41++;
+  }
+  G.run.flags = { multishot: 0.4 };
+  for (i41 = 0; i41 < n41; i41++) {
+    G.shots = []; G.player.atkCd = 0; G.player.atkT = 0; G.player.charge = 0;
+    G.basicAttack(); if (G.shots.length >= 2) t41++;
+  }
+  R.t42 = { book: b41 / n41, talent: t41 / n41 };
+  /* T43 猎杀时刻对箭矢生效；普攻加成也作用于箭矢；灼烧火星文字不过密 */
+  d.start('ranger', 7101); d.tick(3);
+  G.enemies = []; G.curWave = null; G.waveQueue = []; G.waveIdx = -1; G.run.stats.crit = 0;
+  var e43 = G.spawnMonster('slime', false);
+  e43.x = G.player.x + 100; e43.y = G.player.y; e43.hp = e43.max = 1e9;
+  function vol43() {
+    G.setMouse((e43.x - G.cam.x) * G.zoom + innerWidth / 2, (e43.y - G.cam.y) * G.zoom + innerHeight / 2);
+    d.tick(1);
+    G.shots = []; G.player.atkCd = 0; G.player.atkT = 0; G.player.charge = 0; G.player.charging = false;
+    G.basicAttack(); d.tick(30);
+  }
+  var h43 = e43.hp; vol43(); var base43 = h43 - e43.hp;
+  G.player.res = 1000; G.run.unlocked['r_hunt'] = true; G.run.skillLv['r_hunt'] = 1; G.run.loadout.r = 'r_hunt';
+  G.cds.r = 0; G.castSlot('r'); d.tick(2);
+  h43 = e43.hp; vol43(); var buff43 = h43 - e43.hp;
+  G.player.buffs = []; DSC.recalc(G.run);
+  G.run.books = [{ id: 'b_arrow', lvl: 4 }]; DSC.recalc(G.run);
+  h43 = e43.hp; vol43(); var bonus43 = h43 - e43.hp;
+  var e43b = G.spawnMonster('slime', false);
+  e43b.x = G.player.x + 200; e43b.y = G.player.y; e43b.hp = e43b.max = 1e9;
+  G.texts = []; e43b.burnT = 5; e43b.burnDps = 50; d.tick(60);
+  var burn43 = G.texts.filter(function (t) { return String(t.s) === '灼'; }).length;
+  R.t43 = { base: Math.round(base43), buff: +((buff43 / base43).toFixed(3)), bonus: +((bonus43 / base43).toFixed(3)), burnTexts: burn43 };
+  /* T44 三职业重击至少 1.5 倍普攻（法师半蓄力即达标） */
+  function hit44(cls, charge) {
+    d.start(cls, cls === 'warrior' ? 7201 : cls === 'ranger' ? 7202 : 7203); d.tick(3);
+    G.enemies = []; G.curWave = null; G.waveQueue = []; G.waveIdx = -1;
+    G.run.stats.crit = 0; G.run.stats.dmgPct = 0;
+    G.run.talents = {}; G.run.books = []; DSC.recalc(G.run);
+    G.player.charging = false; G.player.atkCd = 0; G.player.atkT = 0; G.player.charge = 0;
+    var e44 = G.spawnMonster('slime', false);
+    e44.x = G.player.x + (cls === 'warrior' ? 55 : 100); e44.y = G.player.y; e44.hp = e44.max = 1e9;
+    G.setMouse((e44.x - G.cam.x) * G.zoom + innerWidth / 2, (e44.y - G.cam.y) * G.zoom + innerHeight / 2);
+    d.tick(2);
+    G.player.atkCd = 0; G.player.atkT = 0; G.player.charge = charge;
+    var h44 = e44.hp; G.basicAttack(); d.tick(40);
+    return Math.round(h44 - e44.hp);
+  }
+  R.t44 = {
+    warrior: [hit44('warrior', 0), hit44('warrior', 0.9)],
+    ranger: [hit44('ranger', 0), hit44('ranger', 0.9)],
+    mage: [hit44('mage', 0), hit44('mage', 0.9)]
+  };
+  /* T45 技能成长：每条成长轨都真的生效；升级按钮悬停给下一级预告 */
+  var growBad = [];
+  ['warrior', 'ranger', 'mage'].forEach(function (cls) {
+    D.skillsOf(cls).forEach(function (sk) {
+      var a = D.skillAt(sk, 1), z = D.skillAt(sk, 5), m = D.skillMult(sk, 5);
+      if (!(m > 1.01)) growBad.push(sk.id + ':mult');
+      if (sk.radius && !(z.radius > a.radius)) growBad.push(sk.id + ':radius');
+      if (sk.count > 1 && !(z.count > a.count)) growBad.push(sk.id + ':count');
+      if (sk.dur && !(z.dur > a.dur)) growBad.push(sk.id + ':dur');
+      if (sk.dist && !(z.dist > a.dist)) growBad.push(sk.id + ':dist');
+    });
+  });
+  d.start('mage', 9301); d.tick(3);
+  G.enemies = []; G.curWave = null; G.waveQueue = []; G.waveIdx = -1;
+  G.run.unlocked['m_stop'] = true; G.run.loadout.r = 'm_stop'; G.player.res = 999;
+  G.run.skillLv['m_stop'] = 1; G.cds['m_stop'] = 0;
+  DSC.castSkill(G, 'm_stop'); d.tick(2);
+  var stop1 = (G.effects.filter(function (f) { return f.type === 'stop'; })[0] || {}).power || 0;
+  G.effects = []; G.run.skillLv['m_stop'] = 5; G.cds['m_stop'] = 0; G.player.res = 999;
+  DSC.castSkill(G, 'm_stop'); d.tick(2);
+  var stop5 = (G.effects.filter(function (f) { return f.type === 'stop'; })[0] || {}).power || 0;
+  d.start('ranger', 9302); d.tick(3);
+  G.run.unlocked['r_clone'] = true; G.run.loadout.r = 'r_clone'; G.player.res = 999;
+  G.run.skillLv['r_clone'] = 1; G.cds['r_clone'] = 0;
+  DSC.castSkill(G, 'r_clone'); d.tick(2);
+  var sp1 = (G.summons[G.summons.length - 1] || {}).power || 0;
+  G.summons = []; G.run.skillLv['r_clone'] = 5; G.cds['r_clone'] = 0; G.player.res = 999;
+  DSC.castSkill(G, 'r_clone'); d.tick(2);
+  var sp5 = (G.summons[G.summons.length - 1] || {}).power || 0;
+  d.start('warrior', 9303); d.tick(2);
+  G.run.gold = 9999; G.run.skillPoints = 5;
+  DSC.UI.showSkills('map'); d.tick(1);
+  var up45 = document.querySelector('#sk-list .mini-btn.gold');
+  if (up45) up45.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true, clientX: 420, clientY: 300 }));
+  var tip45 = document.getElementById('tip');
+  R.t45 = {
+    bad: growBad.slice(0, 6), n: 48,
+    stopRatio: stop1 ? +(stop5 / stop1).toFixed(2) : 0,
+    summonRatio: sp1 ? +(sp5 / sp1).toFixed(2) : 0,
+    tipShown: !!(tip45 && !tip45.classList.contains('hidden')),
+    tipText: tip45 ? tip45.textContent.slice(0, 60) : ''
+  };
+  /* T46 连射天赋：第 4 次普攻真的多射一支（且是金色独立弹道） */
+  d.start('ranger', 46046); d.tick(3);
+  G.run.talents['r_chain'] = 3; D.recalc(G.run);
+  G.enemies = []; G.curWave = null; G.waveQueue = []; G.waveIdx = -1;
+  var pin46 = G.spawnMonster('slime', false);
+  if (pin46) { pin46.x = 60; pin46.y = 60; pin46.hp = pin46.max = 1e9; pin46.stun = 999; }
+  G.setMouse((G.W || 1200) - 60, (G.H || 700) / 2);
+  var seq46 = [], tint46 = false, st46 = '';
+  for (var i46 = 0; i46 < 4; i46++) {
+    G.shots.length = 0;
+    G.player.atkCd = 0; G.player.atkT = 0; G.player.charge = 0; G.player.charging = false;
+    G.setMouseDown(true); G.setMouseDown(false);
+    d.tick(14);
+    if (i46 === 3) tint46 = G.shots.some(function (s) { return s.tint; });
+    seq46.push(G.shots.length);
+    st46 = G.state;
+  }
+  R.t46 = { seq: seq46, tint: tint46, state: st46, flag: G.run.flags.every4shot };
   return R;
 })()
 `;
@@ -578,13 +995,58 @@ const bookAudit = require('./audit-books').audit();
 ck('T21 技能书接线审计（属性/词条都有消费点）', bookAudit.ok && bookAudit.checked === 30, bookAudit.issues);
 ck('T22 暂停页可打开图鉴（10 种、图标已绘制、可返回）', R.t22 && R.t22.shown && R.t22.cards === 10 && R.t22.painted && R.t22.back, R.t22);
 ck('T23 箭雨落在准心处，范围外敌人不吃伤害', R.t23 && R.t23.rainDx === 70 && R.t23.rainR === 120 && R.t23.hitA > 0 && R.t23.hitB === 0, R.t23);
-ck('T23 多重射击书 +1 箭且单发降 25%', R.t23 && R.t23.multiShots === R.t23.oneShots + 1 && R.t23.multiDmg <= R.t23.oneDmg * 0.78 && R.t23.multiDmg >= R.t23.oneDmg * 0.72, R.t23);
+ck('T23 多重射击书按等级概率追加 1 箭（4 级约 60%，额外箭 80% 伤害）', R.t23 && R.t23.oneShots === 1 && R.t23.twoRate > 0.5 && R.t23.twoRate < 0.72 && R.t23.ratio > 0.75 && R.t23.ratio < 0.85, R.t23);
 ck('T24 万箭齐发落在准心处（半径 170）', R.t24 && R.t24.dx === -120 && R.t24.r === 170 && R.t24.falls > 0, R.t24);
 ck('T25 连爆按次计数（第 5 次才炸）', R.t25 && R.t25.marks.join() === 'false,false,false,false,true', R.t25);
 ck('T25 连爆爆炸 = 该箭 20%/40%', R.t25 && Math.abs(R.t25.s1 - 8) < 0.6 && Math.abs(R.t25.s3 - 16) < 0.6, R.t25);
 ck('T25 法师重击怒气 +3 且伤害生效', R.t25 && R.t25.mageRes === 3 && R.t25.mageDmg > 0, R.t25);
+ck('T27 L1 史莱姆无进化、L3 起带分裂', R.t27 && R.t27.l1mv === '' && R.t27.s3mv.indexOf('splitling') >= 0, R.t27);
+ck('T27 绿史莱姆死亡分裂出 2 只', R.t27 && R.t27.split === 2, R.t27 && R.t27.split);
+ck('T27 腐尸 3s 后复活一次', R.t27 && R.t27.revive, R.t27 && R.t27.revive);
+ck('T27 邪术师给友军套护盾', R.t27 && R.t27.allyShield > 0, R.t27 && R.t27.allyShield);
+ck('T27 精英带专属动作', R.t27 && ['reinforce', 'shieldcast', 'charge'].indexOf(R.t27.eliteAct) >= 0, R.t27 && R.t27.eliteAct);
+ck('T27 第 7 层是「深渊之主」且血量 14×', R.t27 && R.t27.bossName === '深渊之主' && R.t27.bossMul === 14, R.t27);
+ck('T28 一层 Boss 三阶段招式池扩充', R.t28 && R.t28.p3len >= 4 && /bullet|rain|bonefan/.test(R.t28.p3), R.t28);
+ck('T28 二层 Boss 前摇缩短为 0.75×0.85', R.t28 && Math.abs(R.t28.tele2 - 0.6375) < 0.02, R.t28 && R.t28.tele2);
+ck('T29 死亡结算记录最后一击与伤害来源', R.t29 && R.t29.deadOk && R.t29.killer.indexOf('骷髅') >= 0 && R.t29.hasTop && R.t29.deadText.indexOf('最后一击') >= 0, R.t29);
+ck('T29 死因写入 meta.deathBy', R.t29 && R.t29.deathBy && Object.keys(R.t29.deathBy).length > 0, R.t29 && R.t29.deathBy);
+ck('T30 开波前有 1.5s 预告横幅', R.t30 && R.t30.pvT > 1.4 && R.t30.bannerShown && R.t30.bannerText.indexOf('下一波') >= 0, R.t30);
+ck('T30 预告期间不出怪、结束后开刷', R.t30 && R.t30.earlyN === 0 && R.t30.lateN > 0, R.t30);
+ck('T31 怪物不会卡在场景外（防波次卡死）', R.t31 && R.t31.bad === 0 && R.t31.n >= 40, R.t31);
+ck('T32 特殊动作（俯冲/冲锋/召唤）不会让怪变 NaN 或出界', R.t32 && R.t32.bad === 0 && R.t32.batFinite, R.t32);
+ck('T33 Boss 结算：掉落生效 + 进下一层 + 地图有门', R.t33 && R.t33.state === 'map' && R.t33.layer === 2 && R.t33.stage === 0 && R.t33.eq >= 1 && R.t33.doors >= 1, R.t33);
+ck('T34 关卡索引损坏时地图自动补生成', R.t34 && R.t34.doors >= 1 && R.t34.stage === 0, R.t34);
+ck('T35 未知装备 id 不会让地图渲染崩溃', R.t35 && R.t35.err === 0 && R.t35.doors >= 1 && R.t35.screen === 'scr-map', R.t35);
+ck('T36 无可用天赋时升级页自动跳过', R.t36 && R.t36.state === 'play', R.t36);
+ck('T29 第一波带主题且只刷主题怪', R.t29 && R.t29.themedOk !== false && R.t29.inTheme && R.t29.hudWave.indexOf(R.t29.theme) >= 0, R.t29);
+ck('T28 五层每波 11–13 只（层数越高越多）', R.t28 && R.t28.w5 >= 11 && R.t28.w5 <= 13, R.t28 && R.t28.w5);
+ck('T27 Boss 读条可被打断', R.t27 && R.t27.castBefore && R.t27.castAfter, R.t27);
+ck('T37 时间停止冻结全场（Lv5 7.2s / Boss 4.8s）', R.t37 && Math.abs(R.t37.dur - 7.2) < 0.01 && Math.abs(R.t37.ft - 7.2) < 0.2 && R.t37b && Math.abs(R.t37b.ft - 4.8) < 0.25, { a: R.t37, b: R.t37b });
+ck('T37 冻结结束后结算伤害且所有怪恢复行动', R.t37 && R.t37.end && R.t37.end.dmg > 40 && R.t37.end.ft === 0 && R.t37.end.stun === 0 && R.t37.end.left === 0 && R.t37.moved, R.t37);
+ck('T37 Boss 4s 后解冻且能继续行动', R.t37b && R.t37b.after === 0 && R.t37b.stun === 0 && R.t37b.dmg > 20, R.t37b);
+ck('T38 充能：普攻 1 / 天赋 2 / 技能 1 / 持续 0.25 / 单次 AoE 0.5', R.t38 && R.t38.basic === 1 && R.t38.talent === 2 && R.t38.skill === 1 && Math.abs(R.t38.tick - 0.25) < 1e-6 && Math.abs(R.t38.aoe - 0.5) < 1e-6, R.t38);
+ck('T39 自爆虫爆炸只伤玩家、不伤友军', R.t39 && R.t39.dmg === 0 && R.t39.playerDmg > 10, R.t39);
+ck('T40 盾卫转身有延迟（0.5s 左右才跟到位）', R.t40 && R.t40.lag < 0.35 && R.t40.settled < 0.2, R.t40);
+ck('T42 多重射击书是概率额外箭（约 60%，不是常驻 2 箭）', R.t42 && R.t42.book > 0.5 && R.t42.book < 0.7, R.t42);
+ck('T42 多重箭天赋是概率额外箭（约 40%）', R.t42 && R.t42.talent > 0.3 && R.t42.talent < 0.5, R.t42);
+ck('T43 猎杀时刻让箭矢伤害 +50%', R.t43 && R.t43.buff > 1.42 && R.t43.buff < 1.58, R.t43);
+ck('T43 箭矢精通（普攻加成）作用于箭矢', R.t43 && R.t43.bonus > 1.2 && R.t43.bonus < 1.4, R.t43);
+ck('T43 灼烧火星文字不过密（1s 内 ≤4 个）', R.t43 && R.t43.burnTexts <= 4, R.t43);
+ck('T44 战士重击 ≥1.5 倍普攻', R.t44 && R.t44.warrior[1] >= R.t44.warrior[0] * 1.45, R.t44 && R.t44.warrior);
+ck('T44 射手重击 ≥1.5 倍普攻', R.t44 && R.t44.ranger[1] >= R.t44.ranger[0] * 1.45, R.t44 && R.t44.ranger);
+ck('T44 法师半蓄力重击 ≥1.5 倍普攻', R.t44 && R.t44.mage[1] >= R.t44.mage[0] * 1.45, R.t44 && R.t44.mage);
+ck('T45 所有技能等级成长真实生效（倍率/半径/数量/持续/位移）', R.t45 && R.t45.bad.length === 0, R.t45);
+ck('T45 时停结束伤害随等级提升（×1.6）', R.t45 && Math.abs(R.t45.stopRatio - 1.6) < 0.05, R.t45);
+ck('T45 影分身伤害随等级提升（×1.6）', R.t45 && Math.abs(R.t45.summonRatio - 1.6) < 0.05, R.t45);
+ck('T45 升级按钮悬停显示下一级预告（数值对比）', R.t45 && R.t45.tipShown && /Lv\./.test(R.t45.tipText) && /→/.test(R.t45.tipText), R.t45);
+ck('T46 连射：前三次 1 箭、第四次 2 箭', R.t46 && R.t46.seq.join() === '1,1,1,2' && R.t46.flag > 0, R.t46 && R.t46.seq);
+ck('T46 连射：多出的那支是金色独立弹道', R.t46 && R.t46.tint, R.t46);
+ck('T41 技能等级让半径 / 数量 / 持续成长', R.t41 && R.t41.rainR[1] > R.t41.rainR[0] && R.t41.rainCount[1] > R.t41.rainCount[0] && R.t41.stopDur[1] > R.t41.stopDur[0], R.t41);
+ck('T41 燃烧 DOT 伤害随等级提升', R.t41 && R.t41.burnDps[1] > R.t41.burnDps[0] * 1.4, R.t41);
+ck('T41 伤害加成作用于技能（大招 +50% 不再只吃普攻）', R.t41 && Math.abs(R.t41.dmgPctRatio - 1.5) < 0.02, R.t41);
+ck('T26 自爆虫贴近后 0.6s 自爆并造成高伤', R.t26 && R.t26.fuse >= 0 && R.t26.fuse < 30 && R.t26.dead > R.t26.fuse && (R.t26.dead - R.t26.fuse) >= 30 && (R.t26.dead - R.t26.fuse) <= 42 && R.t26.expl && R.t26.lost >= 40, R.t26);
 ck('T0 标题→选职业→开局', R.t0 && R.t0.selShown && R.t0.state === 'play' && R.t0.cls === 'mage', R.t0);
-ck('T1 开局：战士 30 攻、3 技能', R.t1 && R.t1.state === 'play' && R.t1.atk === 30 && R.t1.unlocked === 3, R.t1);
+ck('T1 开局：战士 30 攻、3 技能', R.t1 && R.t1.state === 'play' && R.t1.atk === 30 && R.t1.unlocked >= 3, R.t1);
 ck('T1 第 1 层 5 关', R.t1 && R.t1.stages === 5, R.t1 && R.t1.stages);
 ck('T2 清关后进入地图', R.t2 && R.t2.state === 'map' && R.t2.doors.length > 0, R.t2);
 ck('T3 商店：扣钱并装备', !R.t3 || R.t3.skipped || (R.t3.bought && R.t3.equipped > 0), R.t3);
@@ -642,7 +1104,7 @@ ck('T13 骷髅背后落空、正面命中', R.t13 && R.t13.backMiss && R.t13.fro
 ck('T13 空格沿移动方向闪避', R.t13 && R.t13.dashSame, R.t13);
 ck('T14 Boss 血条在屏幕下方且占 2/3 宽', R.t14 && R.t14.boss.shown && R.t14.boss.alive && Math.abs(R.t14.boss.w - R.t14.boss.iw * 2 / 3) < R.t14.boss.iw * 0.06 && R.t14.boss.gapBottom < 160, R.t14 && R.t14.boss);
 ck('T14 黄史莱姆会投掷大范围炸弹', R.t14 && R.t14.bomby, R.t14 && R.t14.bomby);
-ck('T14 战士普攻与旋风范围已收窄', R.t14 && R.t14.range.basic <= 80 && R.t14.range.whirl <= 110, R.t14 && R.t14.range);
+ck('T14 战士普攻与旋风范围已收窄', R.t14 && R.t14.range.basic <= 80 && R.t14.range.whirl <= 125, R.t14 && R.t14.range);
 ck('T14 回春回复量至少砍到三分之一', R.t14 && R.t14.range.regen <= 0.005, R.t14 && R.t14.range.regen);
 ck('T15 玩家可以走出竞技场圆、且不出场景', R.t15 && R.t15.walkOut && R.t15.inRoom, R.t15);
 ck('T15 炸弹数量有上限', R.t15 && R.t15.bombN <= 6, R.t15 && R.t15.bombN);

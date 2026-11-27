@@ -26,19 +26,22 @@
       talents: {}, books: [],
       equipment: [null, null, null, null, null, null],
       potions: {},
-      unlocked: {}, loadout: { q: null, e: null, r: null }, skillLv: {},
+      unlocked: {}, loadout: { q: null, e: null, f: null, r: null }, skillLv: {},
       skillPoints: 0,
       curses: { hpPct: 0, spdPct: 0, enemyBuff: 0 },
       layerData: null,
       flags: {}
     };
     run.rng = D.mulberry32(run.seed);
-    // 初始技能：每个槽解锁一个
+    // 初始技能：两个小技能槽（Q / E）各一个 + 一个大招
+    // 注意：战场只有 Q / E 两个小技能位，没有 F 位；F 字段保留仅为兼容旧存档，始终为空。
     var smalls = D.skillsOf(cls, 'small'), ults = D.skillsOf(cls, 'ult');
     run.loadout.q = smalls[0].id;
     run.loadout.e = smalls[1].id;
+    run.loadout.f = null;
     run.loadout.r = ults[0].id;
-    [run.loadout.q, run.loadout.e, run.loadout.r].forEach(function (id) {
+    [run.loadout.q, run.loadout.e, run.loadout.f, run.loadout.r].forEach(function (id) {
+      if (!id) return;
       run.unlocked[id] = true; run.skillLv[id] = 1;
     });
     D.recalc(run);
@@ -146,6 +149,8 @@
   };
 
   D.equip = function (run, item) {
+    if (typeof item === 'string') item = D.ITEM_MAP[item];
+    if (!item) return;
     var idx = -1;
     for (var i = 0; i < D.SLOTS.length; i++) {
       if (D.SLOTS[i] !== item.slot) continue;
@@ -245,7 +250,7 @@
     return run.stats;
   };
 
-  D.expNeed = function (lv) { return Math.floor(40 * Math.pow(lv, 1.2)); };
+  D.expNeed = function (lv) { return Math.floor(44 * Math.pow(lv, 1.24)); };
 
   /* ---------------- 战利品 ---------------- */
   D.rollLoot = function (run) {
@@ -371,7 +376,7 @@
     if (!s) return '没有这个技能';
     if (!run.unlocked[id]) return '尚未激活';
     if (slot === 'r' && s.slot !== 'ult') return 'R 槽只能放大招';
-    if (slot !== 'r' && s.slot !== 'small') return 'Q/E 槽只能放小技能';
+    if (slot !== 'r' && s.slot !== 'small') return 'Q/E/F 槽只能放小技能';
     if (s.cls !== run.cls) return '不是本职业技能';
     run.loadout[slot] = id;
     return null;

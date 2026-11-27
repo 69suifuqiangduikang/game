@@ -5,6 +5,7 @@ var DSC = DSC || {};
   'use strict';
 
   D.TAU = Math.PI * 2;
+  D.TILE = 48;
 
   D.clamp = function (v, a, b) { return v < a ? a : v > b ? b : v; };
   D.lerp = function (a, b, t) { return a + (b - a) * t; };

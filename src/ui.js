@@ -38,6 +38,82 @@
   function pct(v) { return Math.round(v * 100) + '%'; }
   function num(v) { return Math.round(v); }
 
+  /* ---------------- 技能数值展示 ----------------
+     所有数字都从 data.js 的 skillAt / skillMult 取，和实际施放同源。 */
+  var SK_LABEL = {
+    atkPct: '攻击', dmgPct: '伤害', spdPct: '移速', atkSpdPct: '攻速', apPct: '法强',
+    critAdd: '暴击', critDmgAdd: '爆伤', skillDmgPct: '技能伤害', cdrPct: '冷却缩减',
+    lifesteal: '吸血', basicSplash: '溅射', nextHit: '下一击', defPct: '防御', drPct: '减伤'
+  };
+  function skStats(sk, lv) {
+    lv = lv || 1;
+    var st = D.skillAt ? D.skillAt(sk, lv) : sk;
+    var m = D.skillMult ? D.skillMult(sk, lv) : 1;
+    var out = [], t = sk.type;
+    if (t === 'nova' || t === 'arc' || t === 'trap' || t === 'meteor' || t === 'icefall' || t === 'rain' || t === 'zone' || t === 'dot') out.push(['伤害', pct(st.power * m)]);
+    else if (t === 'shot') out.push([st.count > 1 ? '每支' : '伤害', pct(st.power * m)]);
+    else if (t === 'chain') out.push(['首跳', pct(st.power * m)]);
+    else if (t === 'beam') out.push(['每秒', pct(st.dps * m)]);
+    else if (t === 'dash') { if (st.power) out.push(['伤害', pct(st.power * m)]); else if (st.shot) out.push(['每箭', pct(st.shot.power * m)]); }
+    else if (t === 'shield') out.push(['护盾', pct(st.shield * m)]);
+    else if (t === 'mark') out.push(['增伤', pct(st.amp * (1 + 0.10 * (lv - 1)))]);
+    else if (t === 'stop') out.push(['结束伤害', pct(st.power * m)]);
+    else if (t === 'stance') out.push(['反击', pct(st.counter * m)]);
+    else if (t === 'summon') out.push([st.shot ? '分身每发' : '分身', st.shot ? pct(st.shot.power * m) : '—']);
+    else if (t === 'channel') out.push(['爆炸', pct(st.power * m)]);
+    else if (t === 'blink') {
+      if (st.landPower) out.push(['落地', pct(st.landPower * m)]);
+      if (st.shot) out.push(['射击', pct(st.shot.power * m)]);
+    } else if (t === 'buff' && st.buff) {
+      Object.keys(st.buff).forEach(function (k) {
+        var v = st.buff[k];
+        if (k === 'undying') out.push(['免死', '✓']);
+        else if (k === 'slowImmune') out.push(['免疫减速', '✓']);
+        else if (typeof v === 'number') out.push([SK_LABEL[k] || k, '+' + pct(v * m)]);
+      });
+    }
+    if (st.radius) out.push(['半径', st.radius + 'px']);
+    if (st.dist) out.push(['位移', Math.round(st.dist) + 'px']);
+    if (st.dur) out.push(['持续', st.dur + 's']);
+    if (st.count && st.count > 1) out.push(['数量', '×' + st.count]);
+    if (sk.range) out.push(['射程', sk.range + 'px']);
+    return out;
+  }
+  function skStatLine(sk, lv) {
+    var bits = skStats(sk, lv).map(function (x) { return x[0] + ' ' + x[1]; });
+    bits.push('冷却 ' + sk.cd + 's');
+    return bits.join(' · ');
+  }
+  function skillTipHtml(sk, lv) {
+    var a = skStats(sk, lv), b = skStats(sk, lv + 1), map = {};
+    b.forEach(function (x) { map[x[0]] = x[1]; });
+    var lines = [];
+    a.forEach(function (x) {
+      var nx = map[x[0]];
+      if (nx != null && nx !== x[1]) lines.push(x[0] + ' ' + x[1] + ' → <b>' + nx + '</b>');
+    });
+    if (!lines.length) lines.push('数值不变（只提升等级）');
+    return '<b>' + sk.name + ' · Lv.' + lv + ' → Lv.' + (lv + 1) + '</b>' +
+      lines.map(function (x) { return '<span>' + x + '</span>'; }).join('') +
+      '<span class="tip-cost">升级花费 ' + D.skillUpCost(lv) + ' 金</span>';
+  }
+  function ensureTip() { if (!tipEl) tipEl = $('tip'); return tipEl; }
+  function showTip(html, x, y) {
+    var t = ensureTip();
+    if (!t) return;
+    t.innerHTML = html;
+    t.classList.remove('hidden');
+    moveTip(x, y);
+  }
+  function moveTip(x, y) {
+    var t = ensureTip();
+    if (!t) return;
+    var w = t.offsetWidth || 220, h = t.offsetHeight || 80;
+    t.style.left = Math.max(8, Math.min(window.innerWidth - w - 10, x + 14)) + 'px';
+    t.style.top = Math.max(8, Math.min(window.innerHeight - h - 10, y + 14)) + 'px';
+  }
+  function hideTip() { var t = ensureTip(); if (t) t.classList.add('hidden'); }
+
   /* ---------------- 初始化 ---------------- */
   D.UI = {
     init: boot,
@@ -51,6 +127,7 @@
     showLoot: showLoot,
     showLevelUp: showLevelUp,
     showDead: showDead,
+    waveBanner: waveBanner,
     showClear: showClear,
     showTitle: showTitle,
     showStats: showStats,
@@ -95,16 +172,36 @@
   function frame(t) {
     var dt = Math.min(0.05, (t - last) / 1000 || 0);
     last = t;
-    if (G && (G.state === 'play')) G.update(dt);
-    if (G && G.run && (G.state === 'play' || G.state === 'pause')) {
-      D.Render(G);
-      if (G.state === 'play') renderHud();
+    try {
+      if (G && (G.state === 'play')) G.update(dt);
+      if (G && G.run && (G.state === 'play' || G.state === 'pause')) {
+        D.Render(G);
+        if (G.state === 'play') renderHud();
+      }
+    } catch (err) {
+      // 单帧异常只报一次，绝不能让 requestAnimationFrame 断链（否则表现为整个游戏卡死）
+      if (!frame.errShown) {
+        frame.errShown = 1;
+        try { console.error('frame error', err); } catch (e) {}
+        try { toast('运行出错：' + ((err && err.message) || err)); } catch (e) {}
+      }
     }
     requestAnimationFrame(frame);
   }
 
   /* ---------------- 屏 ---------------- */
+  function waveBanner(title, sub, dur) {
+    var el = $('wave-banner');
+    if (!el) return;
+    $('wb-title').textContent = title || '';
+    $('wb-sub').textContent = sub || '';
+    el.classList.remove('hidden');
+    clearTimeout(waveBanner._t);
+    waveBanner._t = setTimeout(function () { el.classList.add('hidden'); }, Math.max(400, (dur || 1.5) * 1000));
+  }
+
   function show(name) {
+    hideTip();
     cur = name;
     for (var k in screens) screens[k].classList.toggle('hidden', k !== name);
     els.hud.classList.toggle('hidden', name !== 'play');
@@ -245,6 +342,11 @@
   function showMap(msg) {
     var run = G.run;
     var st = D.currentStage(run);
+    if (!st) {
+      // 存档/流程异常导致关卡数据缺失时，就地补生成，绝不渲染空地图
+      try { D.genLayer(run); } catch (e) {}
+      st = D.currentStage(run);
+    }
     $('map-title').textContent = '第 ' + run.layer + ' 层 · ' + (LAYER_NAMES[run.layer - 1] || '未知深处');
     $('map-sub').textContent = '第 ' + (run.stage + 1) + ' / ' + D.stagesInLayer(run.layer) + ' 关' + (msg ? ' · ' + msg : '');
     var box = $('map-doors');
@@ -261,7 +363,7 @@
         box.appendChild(b);
       });
     }
-    renderRunSummary();
+    try { renderRunSummary(); } catch (e) { try { console.warn('summary', e); } catch (x) {} }
     show('map');
   }
 
@@ -286,9 +388,10 @@
     var eq = $('map-equip');
     eq.innerHTML = '';
     run.equipment.forEach(function (id) {
-      var d = el('span', 'mini-eq' + (id ? '' : ' empty'));
-      d.textContent = id ? D.ITEM_MAP[id].name.slice(0, 2) : '·';
-      if (id) d.title = D.ITEM_MAP[id].name;
+      var it = id ? D.ITEM_MAP[id] : null;
+      var d = el('span', 'mini-eq' + (it ? '' : ' empty'));
+      d.textContent = it ? it.name.slice(0, 2) : '·';
+      if (it) d.title = it.name;
       eq.appendChild(d);
     });
   }
@@ -296,6 +399,18 @@
   /* ---------------- 商店 ---------------- */
   /* ---------------- 技能面板 ---------------- */
   var skillsBack = 'map';
+  /* 与 skills.js 的成长规则保持一致：伤害每级 +15%，半径 +6%/级，持续 +5%/级，数量每 2 级 +1 */
+  function skillGrowth(sk, lv) {
+    var g = lv - 1;
+    if (g <= 0) return '';
+    var gp = Math.round(((typeof sk.grow === 'number') ? sk.grow : 0.15) * 100);
+    var word = (sk.type === 'buff' || sk.type === 'shield') ? '数值' : '伤害';
+    var bits = [word + ' +' + (gp * g) + '%'];
+    if (sk.radius) bits.push('半径 +' + (6 * g) + '%');
+    if (sk.dur) bits.push('持续 +' + (5 * g) + '%');
+    if (sk.count && sk.count > 1) bits.push('数量 +' + Math.floor(g / 2));
+    return bits.join(' · ');
+  }
   function showSkills(from) {
     skillsBack = from || 'map';
     pauseForPanel(skillsBack);
@@ -325,7 +440,9 @@
       row.innerHTML = '<div class="sk-main"><div class="sk-name"><b>' + sk.name + '</b>' + slotTag +
         (unlocked ? '<span class="sk-lv">Lv.' + lv + ' / 5</span>' : '<span class="sk-lv dim">未激活</span>') + '</div>' +
         '<p>' + sk.desc + '</p>' +
-        '<span class="sk-info">' + sk.cost + ' 资源 · 冷却 ' + sk.cd + 's</span></div>';
+        '<span class="sk-info">' + sk.cost + ' 资源 · 冷却 ' + sk.cd + 's</span>' +
+        '<span class="sk-stats">Lv.' + Math.max(1, lv) + '：' + skStatLine(sk, Math.max(1, lv)) + '</span>' +
+        (unlocked && lv > 1 ? '<span class="sk-grow">等级加成：' + skillGrowth(sk, lv) + '</span>' : '') + '</div>';
       var acts = el('div', 'sk-acts');
       if (!unlocked) {
         var b1 = el('button', 'mini-btn primary');
@@ -343,8 +460,14 @@
         });
         var up = el('button', 'mini-btn gold');
         if (lv >= 5) { up.textContent = '满级'; up.classList.add('disabled'); }
-        else { up.textContent = '升级 · ' + D.skillUpCost(lv) + ' 金'; if (run.gold < D.skillUpCost(lv)) up.classList.add('disabled'); }
-        up.onclick = function () { var e = D.upgradeSkill(run, sk.id); toast(e || (sk.name + ' → Lv.' + run.skillLv[sk.id])); if (!e) showSkills(skillsBack); };
+        else {
+          up.textContent = '升级 · ' + D.skillUpCost(lv) + ' 金';
+          if (run.gold < D.skillUpCost(lv)) up.classList.add('disabled');
+          up.addEventListener('mouseenter', function (ev) { showTip(skillTipHtml(sk, lv), ev.clientX, ev.clientY); });
+          up.addEventListener('mousemove', function (ev) { moveTip(ev.clientX, ev.clientY); });
+          up.addEventListener('mouseleave', hideTip);
+        }
+        up.onclick = function () { hideTip(); var e = D.upgradeSkill(run, sk.id); toast(e || (sk.name + ' → Lv.' + run.skillLv[sk.id])); if (!e) showSkills(skillsBack); };
         acts.appendChild(up);
       }
       row.appendChild(acts);
@@ -551,6 +674,9 @@
   /* ---------------- 升级 ---------------- */
   function showLevelUp() {
     var run = G.run;
+    if (!(G.levelChoices || []).length) {
+      G.state = 'play'; show('play'); return;
+    }
     $('lu-sub').textContent = 'Lv.' + run.level + ' · 三选一：1–2 项已有天赋 + 新天赋';
     var box = $('lu-cards');
     box.innerHTML = '';
@@ -578,11 +704,18 @@
   /* ---------------- 结算 ---------------- */
   function showDead() {
     var run = G.run;
+    var info = G.deathInfo || { killer: '未知', top: [], total: 0 };
+    var src = (info.top || []).map(function (t) {
+      var pct = info.total > 0 ? Math.round(t.n / info.total * 100) : 0;
+      return t.label + ' ' + pct + '%';
+    }).join(' · ');
     $('dead-stats').innerHTML = statGrid([
       ['抵达', '第 ' + run.layer + ' 层 · 第 ' + (run.stage + 1) + ' 关'],
       ['等级', 'Lv.' + run.level],
       ['击杀', run.kills],
-      ['用时', D.fmtTime(run.elapsed || 0)]
+      ['用时', D.fmtTime(run.elapsed || 0)],
+      ['最后一击', info.killer],
+      ['伤害来源', src || '—']
     ]);
     show('dead');
   }
@@ -668,7 +801,10 @@
       $('pt-badge-n').textContent = run.skillPoints;
     }
     var alive = G.enemies.filter(function (e) { return !e.dead; }).length;
-    $('wave-text').textContent = G.stageType === 'boss' ? (G.boss ? '守层者' : '') : ('剩余 ' + alive);
+    var themeNow = G.curWave && G.curWave.theme;
+    var wv = G.stageType === 'boss' ? (G.boss ? '守层者' : '')
+      : (G.curWave && G.curWave.previewT > 0 ? (G.curWave.previewTitle || '下一波') : ('剩余 ' + alive + (themeNow ? ' · ' + themeNow.name : '')));
+    $('wave-text').textContent = wv;
     document.body.classList.toggle('boss-on', !!(G.boss && !G.boss.dead && G.stageType === 'boss'));
     var bb = $('boss-bar');
     if (G.boss && !G.boss.dead && G.stageType === 'boss') {
@@ -676,7 +812,7 @@
       var bossDef = D.BOSSES[(run.layer - 1) % D.BOSSES.length] || {};
       var frac = G.boss.hp / G.boss.max;
       var phase = frac > 0.6 ? 1 : (frac > 0.3 ? 2 : 3);
-      $('boss-name').textContent = (bossDef.name || '守层者') + ' · 第 ' + phase + ' 阶段';
+      $('boss-name').textContent = (G.boss.name || bossDef.name || '守层者') + ' · 第 ' + phase + ' 阶段' + (G.boss.phaseName ? ' · ' + G.boss.phaseName : '');
       $('boss-fill').style.width = Math.max(0, G.boss.hp / G.boss.max) * 100 + '%';
     } else bb.classList.add('hidden');
 
@@ -698,8 +834,38 @@
       mask.style.height = cd > 0 ? (Math.min(1, cd / total) * 100) + '%' : '0%';
       mask.textContent = cd > 0 ? Math.ceil(cd) : '';
       box.classList.toggle('ult', slot === 'r');
+      box.classList.toggle('aiming', !!(G.aiming && G.aiming.slot === slot));
       box.classList.remove('used');
     });
+
+    // 状态条
+    var bf = $('buff-bar');
+    if (bf) {
+      var chips = [];
+      var chip = function (name, val, col, pct) {
+        return '<span class="buff-chip" style="--bc:' + (col || '#7fb2ff') + '"><b>' + name + '</b><i>' + val +
+          '</i><u style="width:' + Math.max(0, Math.min(100, pct == null ? 100 : pct)).toFixed(0) + '%"></u></span>';
+      };
+      (p.buffs || []).forEach(function (b) {
+        if (!b) return;
+        var nm = b.name || (b.s && b.s.name) || '强化';
+        var col = (b.vis && b.vis.aura) || '#8fc7ff';
+        var left = Math.max(0, b.t);
+        var pct = b.dur ? left / b.dur * 100 : 100;
+        chips.push(chip(nm, left.toFixed(1) + 's', col, pct));
+      });
+      if (p.channel) chips.push(chip('吟唱·' + p.channel.s.name, Math.max(0, p.channel.dur - p.channel.t).toFixed(1) + 's', '#ff9a3c',
+        (1 - p.channel.t / p.channel.dur) * 100));
+      if (p.charging) chips.push(chip('蓄力', Math.floor(p.charge * 100) + '%', '#ffd479', p.charge / 0.45 * 100));
+      if (G.run.flags.every4shot) {
+        var c4 = (p.comboCount || 0) % 4;
+        chips.push(chip('连射', c4 + '/4', '#ffd479', c4 / 4 * 100));
+      }
+      if (p.shield > 0) chips.push(chip('护盾', Math.round(p.shield), '#7fd0ff', 100));
+      if (G.aiming) chips.push(chip('选择目标', G.aiming.s.name, '#ffcf7a', 100));
+      var sig = chips.join('');
+      if (bf._sig !== sig) { bf._sig = sig; bf.innerHTML = sig; }
+    }
 
     // 药水
     var pb = $('potion-bar');
@@ -738,6 +904,8 @@
     window.addEventListener('keydown', function (e) {
       var k = e.key.toLowerCase();
       if (k === 'escape') {
+        if (G.aiming) { G.cancelCast(); return; }
+        if (G.player && G.player.channel) { G.beginCast('r'); return; }
         if (cur === 'pause') { G.state = 'play'; show('play'); }
         else if (cur === 'play') { G.state = 'pause'; showPause(); }
         else if (cur === 'skills') closePanel(skillsBack);
@@ -758,22 +926,33 @@
       }
       if (G.state !== 'play') return;
       keys[k] = true;
+      if (k === 'tab') { e.preventDefault(); if (G.cycleTarget) G.cycleTarget(); return; }
       if (k === ' ') { e.preventDefault(); G.tryDash(); }
-      if (k === 'q') G.castSlot('q');
-      if (k === 'e') G.castSlot('e');
-      if (k === 'r') G.castSlot('r');
+      if (k === 'q' || k === 'e' || k === 'r') {
+        e.preventDefault();
+        if (!e.repeat) {
+          if (G.beginCast) G.beginCast(k); else G.castSlot(k);
+        }
+      }
     });
-    window.addEventListener('keyup', function (e) { keys[e.key.toLowerCase()] = false; });
+    window.addEventListener('keyup', function (e) {
+      var k = e.key.toLowerCase();
+      keys[k] = false;
+      if (k === 'q' || k === 'e' || k === 'r') {
+        if (G.releaseSlot) G.releaseSlot(k);
+      }
+    });
 
     D.canvas.addEventListener('mousemove', function (e) { G.setMouse(e.clientX, e.clientY); });
     D.canvas.addEventListener('mousedown', function (e) {
+      if (e.button === 2) { if (G.cancelCast) G.cancelCast(); return; }
       if (e.button !== 0) return;
       if (G.state !== 'play') return;
       G.setMouse(e.clientX, e.clientY);
       G.setMouseDown(true);
     });
     window.addEventListener('mouseup', function () { G.setMouseDown(false); });
-    D.canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    D.canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); if (G.cancelCast) G.cancelCast(); });
 
     // 每帧把键盘向量写进 G.keys
     (function poll() {

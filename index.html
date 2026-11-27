@@ -29,6 +29,8 @@
     </div>
   </div>
 
+  <div id="wave-banner" class="hidden"><b id="wb-title"></b><span id="wb-sub"></span></div>
+
   <div id="boss-bar" class="hidden">
     <div class="boss-name" id="boss-name">守层者</div>
     <div class="boss-track"><i id="boss-fill"></i></div>
@@ -41,13 +43,14 @@
         <div class="rage-track"><i id="rage-fill"></i></div>
         <span class="rage-num" id="rage-num">0 / 100</span>
       </div>
+    <div class="buff-bar" id="buff-bar"></div>
     <div class="slots">
       <div class="slot" id="slot-q"><span class="sk-key">Q</span><span class="sk-name">—</span><b class="sk-cost" id="cost-q"></b><i class="sk-cd"></i></div>
       <div class="slot" id="slot-e"><span class="sk-key">E</span><span class="sk-name">—</span><b class="sk-cost" id="cost-e"></b><i class="sk-cd"></i></div>
       <div class="slot ult" id="slot-r"><span class="sk-key">R</span><span class="sk-name">—</span><b class="sk-cost" id="cost-r"></b><i class="sk-cd"></i></div>
     </div>
     </div>
-    <div class="hud-tip">K 技能 · C 属性 · Esc 暂停</div>
+    <div class="hud-tip">K 技能 · C 属性 · Tab 切目标 · Esc 取消/暂停</div>
     <div class="potion-bar" id="potion-bar"></div>
   </div>
 </div>
@@ -307,6 +310,8 @@
   </div>
 </div>
 
+<div id="tip" class="tip hidden"></div>
+
 <script src="src/util.js"></script>
 <script src="src/art.js"></script>
 <script src="src/portrait.js"></script>
@@ -314,6 +319,7 @@
 <script src="src/run.js"></script>
 <script src="src/skills.js"></script>
 <script src="src/game.js"></script>
+    <script src="src/monsters.js"></script>
 <script src="src/render.js"></script>
 <script src="src/ui.js"></script>
 <script>

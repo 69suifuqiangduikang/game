@@ -55,6 +55,32 @@ var DSC = DSC || {};
     g.fill();
   }
 
+  /* 颜色 + alpha：'#rrggbb' / '#rgb' / 'rgba(...)' -> rgba 字符串 */
+  function tint(c, a) {
+    if (!c) return 'rgba(255,255,255,' + a + ')';
+    if (c.charAt(0) !== '#') return c;
+    var h = c.slice(1);
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    var n = parseInt(h, 16);
+    return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+  }
+
+  /* 强化状态下的眼睛辉光（p.eyeGlow 来自 buff 的 vis.eyes） */
+  function eyeGlow(g, p, cx, cy, r) {
+    var c = p.eyeGlow;
+    if (!c) return;
+    var pulse = 0.72 + 0.28 * Math.sin((p.time || 0) * 9);
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    var gd = g.createRadialGradient(cx, cy, 0, cx, cy, r);
+    gd.addColorStop(0, tint(c, (0.85 * pulse).toFixed(3)));
+    gd.addColorStop(0.45, tint(c, (0.40 * pulse).toFixed(3)));
+    gd.addColorStop(1, tint(c, 0));
+    g.fillStyle = gd;
+    g.beginPath(); g.arc(cx, cy, r, 0, D.TAU); g.fill();
+    g.restore();
+  }
+
   /* ---------------------------------------------------------------- hero
      Drawn with feet at origin, pointing "up" before aim rotation.
      p: {time, aim, faceLeft, moving, walkPhase, atkT, atkDur, scale, flash, pal} */
@@ -341,7 +367,7 @@ var DSC = DSC || {};
       var eye = function (x, y, w, h) {
         g.fillStyle = '#f8f4ef';
         g.beginPath(); g.ellipse(x, y, w, h, 0, 0, D.TAU); g.fill();
-        g.fillStyle = pal.eye;
+        g.fillStyle = p.eyeGlow || pal.eye;
         g.beginPath(); g.ellipse(x + 0.2, y + 0.2, w * 0.72, h * 0.86, 0, 0, D.TAU); g.fill();
         g.fillStyle = '#2a1a12';
         g.beginPath(); g.ellipse(x + 0.3, y + 0.3, w * 0.36, h * 0.5, 0, 0, D.TAU); g.fill();
@@ -352,6 +378,7 @@ var DSC = DSC || {};
       };
       eye(-2.1, 1.4, 1.9, 2.0);
       eye(3.6, 1.4, 1.8, 1.9);
+      eyeGlow(g, p, 0.9, 1.6, 6.6);
 
       // brows + mouth
       g.strokeStyle = 'rgba(150,158,172,0.9)'; g.lineWidth = 0.8; g.lineCap = 'round';
@@ -765,7 +792,7 @@ var DSC = DSC || {};
     g.ellipse(-0.6, 1.4, 1.15, 1.5, 0, 0, D.TAU);
     g.ellipse(3.4, 1.4, 1.15, 1.5, 0, 0, D.TAU);
     g.fill();
-    g.fillStyle = pal.eye;
+    g.fillStyle = p.eyeGlow || pal.eye;
     g.beginPath();
     g.ellipse(-0.5, 1.7, 0.8, 1.0, 0, 0, D.TAU);
     g.ellipse(3.5, 1.7, 0.8, 1.0, 0, 0, D.TAU);
@@ -773,6 +800,7 @@ var DSC = DSC || {};
     g.fillStyle = 'rgba(255,255,255,0.9)';
     g.beginPath(); g.arc(-0.9, 1.1, 0.45, 0, D.TAU); g.fill();
     g.beginPath(); g.arc(3.1, 1.1, 0.45, 0, D.TAU); g.fill();
+    eyeGlow(g, p, 1.4, 1.5, 6.0);
     g.strokeStyle = 'rgba(60,44,30,0.85)'; g.lineWidth = 0.75; g.lineCap = 'round';
     g.beginPath(); g.moveTo(-1.7, 0.2); g.lineTo(0.5, -0.1); g.stroke();
     g.beginPath(); g.moveTo(2.4, -0.1); g.lineTo(4.5, 0.2); g.stroke();
@@ -1144,14 +1172,15 @@ var DSC = DSC || {};
 
     // glowing eyes
     g.save();
-    g.shadowColor = 'rgba(120,215,255,0.95)';
-    g.shadowBlur = 6;
-    g.fillStyle = pal.accent;
+    g.shadowColor = p.eyeGlow || 'rgba(120,215,255,0.95)';
+    g.shadowBlur = p.eyeGlow ? 10 : 6;
+    g.fillStyle = p.eyeGlow || pal.accent;
     g.beginPath();
     g.ellipse(-1.0, 1.2, 1.25, 1.5, 0, 0, D.TAU);
     g.ellipse(2.6, 1.2, 1.25, 1.5, 0, 0, D.TAU);
     g.fill();
     g.restore();
+    eyeGlow(g, p, 0.8, 1.2, 6.0);
     g.fillStyle = '#f2fbff';
     g.beginPath(); g.arc(-1.3, 0.8, 0.5, 0, D.TAU); g.fill();
     g.beginPath(); g.arc(2.3, 0.8, 0.5, 0, D.TAU); g.fill();

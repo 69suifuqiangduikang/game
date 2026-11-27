@@ -9,14 +9,14 @@
       key: 'warrior', name: '战士', role: '近战 · 重甲',
       desc: '短扇形近战，护盾与斩杀。用怒气换爆发。',
       hp: 650, atk: 30, ap: 0, def: 8, spd: 205, crit: 0.05, critDmg: 1.5,
-      coef: 1.0, res: '怒气', resMax: 100, resRegen: 3, resPerHit: 8,
+      coef: 1.0, res: '怒气', resMax: 100, resRegen: 5, resPerHit: 8,
       basic: 'arc', basicRange: 76, basicArc: 104, basicCd: 0.45
     },
     ranger: {
       key: 'ranger', name: '射手', role: '远程 · 单发',
       desc: '直线弹丸，装备收益最高。被近身就很脆。',
       hp: 520, atk: 28, ap: 0, def: 5, spd: 220, crit: 0.12, critDmg: 1.5,
-      coef: 1.35, res: '专注', resMax: 100, resRegen: 4, resPerHit: 10,
+      coef: 1.35, res: '专注', resMax: 100, resRegen: 5, resPerHit: 10,
       basic: 'shot', basicRange: 455, basicArc: 0, basicCd: 0.42
     },
     mage: {
@@ -34,66 +34,88 @@
      power = Lv1 倍率；每级 +15%。*/
   function S(o) { o.lv = 1; return o; }
 
+  /* ---------------- 技能等级成长 ----------------
+     规则见 docs/skill-growth-design.md：伤害/数值 ×(1+grow·g)（grow 默认 0.15），
+     半径 ×(1+0.06g)，持续/控制/位移 ×(1+0.05g)，数量 +floor(g/2)（仅 count>1）。
+     运行期（skills.js）与面板（ui.js）都从这里取，避免两套公式漂移。 */
+  D.skillMult = function (sk, lv) {
+    var grow = (sk && typeof sk.grow === 'number') ? sk.grow : 0.15;
+    return 1 + grow * ((lv || 1) - 1);
+  };
+  D.skillAt = function (sk, lv) {
+    lv = lv || 1;
+    var g = lv - 1;
+    if (!sk || g <= 0) return sk;
+    var s = Object.assign({}, sk);
+    if (s.radius) s.radius = Math.round(s.radius * (1 + 0.06 * g));
+    if (s.dur) s.dur = +(s.dur * (1 + 0.05 * g)).toFixed(2);
+    if (s.count && s.count > 1) s.count = s.count + Math.floor(g / 2);
+    ['stun', 'freeze', 'root', 'slowDur', 'bossDur', 'invuln', 'dist'].forEach(function (k) {
+      if (s[k]) s[k] = +(s[k] * (1 + 0.05 * g)).toFixed(2);
+    });
+    return s;
+  };
+
   D.SKILLS = [
     /* ===== 战士 · 小技能 ===== */
-    S({ id: 'w_whirl', cls: 'warrior', slot: 'small', name: '旋风斩', cost: 20, cd: 8, type: 'nova', power: 1.0, radius: 104, knock: 110, desc: '对周围敌人造成 110% 伤害并击退。' }),
-    S({ id: 'w_bash', cls: 'warrior', slot: 'small', name: '盾击', cost: 15, cd: 7, type: 'arc', power: 0.9, range: 120, arc: 90, stun: 0.7, desc: '前方 90° 造成 90% 伤害，眩晕 0.7s。' }),
-    S({ id: 'w_charge', cls: 'warrior', slot: 'small', name: '冲锋', cost: 15, cd: 9, type: 'dash', power: 1.0, dist: 280, knock: 200, dr: 0.3, desc: '冲向 280px，撞击造成 100% 伤害，冲锋中减伤 30%。' }),
-    S({ id: 'w_warcry', cls: 'warrior', slot: 'small', name: '战吼', cost: 25, cd: 14, type: 'buff', dur: 6, buff: { atkPct: 0.20, basicSplash: 0.30 }, desc: '6s 内攻击 +20%，普攻附带 30% 范围伤害。' }),
-    S({ id: 'w_break', cls: 'warrior', slot: 'small', name: '破甲斩', cost: 18, cd: 8, type: 'arc', power: 1.6, range: 105, arc: 90, debuff: { defPct: -0.40, dur: 5 }, desc: '160% 伤害，目标防御 −40%，持续 5s。' }),
-    S({ id: 'w_quake', cls: 'warrior', slot: 'small', name: '裂地', cost: 25, cd: 11, type: 'nova', power: 1.3, radius: 180, slow: 0.5, slowDur: 3, desc: '180px 范围 130% 伤害，减速 50%，3s。' }),
-    S({ id: 'w_bloodrage', cls: 'warrior', slot: 'small', name: '血怒', cost: 0, hpCost: 0.08, cd: 10, type: 'buff', dur: 5, buff: { dmgPct: 0.30, lifesteal: 0.10 }, desc: '消耗 8% 当前生命，5s 内伤害 +30%、吸血 10%。' }),
-    S({ id: 'w_ironwall', cls: 'warrior', slot: 'small', name: '铁壁', cost: 20, cd: 16, type: 'shield', shield: 0.25, dur: 5, desc: '获得 25% 最大生命的护盾，持续 5s。' }),
-    S({ id: 'w_axe', cls: 'warrior', slot: 'small', name: '投掷战斧', cost: 12, cd: 6, type: 'shot', power: 1.2, count: 1, speed: 520, range: 320, bleed: 0.2, bleedDur: 3, desc: '320px 直线 120% 伤害，流血 3s（每秒 20%）。' }),
-    S({ id: 'w_gust', cls: 'warrior', slot: 'small', name: '疾风步', cost: 10, cd: 10, type: 'buff', dur: 3, buff: { spdPct: 0.40, nextHit: 0.60 }, desc: '3s 移速 +40%，下次普攻 +60%。' }),
-    S({ id: 'w_execute', cls: 'warrior', slot: 'small', name: '处决', cost: 25, cd: 12, type: 'arc', power: 1.2, powerLow: 2.5, lowPct: 0.35, range: 110, arc: 90, desc: '对 <35% 生命敌人 250%，否则 120%。' }),
-    S({ id: 'w_riposte', cls: 'warrior', slot: 'small', name: '反击姿态', cost: 15, cd: 12, type: 'stance', dur: 2.5, counter: 1.5, desc: '2.5s 内格挡下一次攻击，并反击 150%。' }),
+    S({ id: 'w_whirl', cls: 'warrior', slot: 'small', mode: 'self', name: '旋风斩', cost: 20, cd: 8, type: 'nova', power: 2.8, radius: 120, knock: 90, desc: '以自身为圆心 120px 全向 280% 伤害并击退；每命中 1 个敌人回 8 怒气。' }),
+    S({ id: 'w_bash', cls: 'warrior', slot: 'small', mode: 'cone', name: '盾击', cost: 15, cd: 7, type: 'arc', power: 3.2, range: 130, arc: 100, stun: 0.6, shieldIf: 2, shieldIfVal: 10, desc: '前方 100°/130px 320% 伤害，眩晕 0.6s；命中 ≥2 个时额外获得 10 护盾。' }),
+    S({ id: 'w_charge', cls: 'warrior', slot: 'small', mode: 'dir', name: '冲锋', cost: 15, cd: 9, type: 'dash', power: 3.0, dist: 280, knock: 200, dr: 0.3, endR: 70, desc: '向后 280px 冲锋，沿途 300% 伤害并击退；冲锋中减伤 30%。' }),
+    S({ id: 'w_warcry', cls: 'warrior', slot: 'small', mode: 'self', name: '战吼', cost: 25, cd: 14, type: 'buff', dur: 6, buff: { atkPct: 0.25, basicSplash: 0.40 }, killExtend: 0.5, killExtendMax: 2, vis: { aura: '#ff9a3c', eyes: '#ffc36a' }, desc: '6s 内攻击 +25%，普攻附带 40% 溅射；击杀延长 0.5s（最多 +2s）。' }),
+    S({ id: 'w_break', cls: 'warrior', slot: 'small', mode: 'cone', name: '破甲斩', cost: 18, cd: 8, type: 'arc', power: 3.8, range: 105, arc: 90, debuff: { defPct: -0.35, dur: 5 }, vsCut: 0.20, desc: '前方 90°/105px 380% 伤害，目标防御 −35% 持续 5s；对已破甲目标再 +20%。' }),
+    S({ id: 'w_quake', cls: 'warrior', slot: 'small', mode: 'self', name: '裂地', cost: 25, cd: 11, type: 'nova', power: 2.8, radius: 190, slow: 0.5, slowDur: 3, field: 0.6, fieldDur: 2, desc: '190px 范围 280% 伤害并减速 50%；地面裂缝 2s，每秒再造成 60%。' }),
+    S({ id: 'w_bloodrage', cls: 'warrior', slot: 'small', mode: 'self', name: '血怒', cost: 0, hpCost: 0.08, cd: 10, type: 'buff', dur: 6, buff: { dmgPct: 0.35, lifesteal: 0.12 }, vis: { aura: '#e5452f', eyes: '#ff5a3c', trail: '#ff6a4d' }, desc: '消耗 8% 当前生命，6s 内伤害 +35%、吸血 12%（低血时翻倍）。' }),
+    S({ id: 'w_ironwall', cls: 'warrior', slot: 'small', mode: 'self', name: '铁壁', cost: 20, cd: 16, type: 'shield', shield: 0.30, dur: 5, dr: 0.10, breakInvuln: 0.5, desc: '获得 30% 最大生命的护盾 5s，期间受伤 −10%；破碎时 0.5s 无敌。' }),
+    S({ id: 'w_axe', cls: 'warrior', slot: 'small', mode: 'dir', name: '投掷战斧', cost: 12, cd: 6, type: 'shot', power: 3.0, count: 1, speed: 520, range: 320, pierce: 1, bleed: 0.75, bleedDur: 3, vis: 'axe', desc: '320px 直线 300% 伤害，流血 75%/s ×3s，可穿透 1 个敌人。' }),
+    S({ id: 'w_gust', cls: 'warrior', slot: 'small', mode: 'self', name: '疾风步', cost: 10, cd: 10, type: 'buff', dur: 3, buff: { spdPct: 0.45, nextHit: 0.80 }, vis: { aura: '#bfe6ff', trail: '#cfe9ff' }, desc: '3s 移速 +45%，下一次普攻 +80%。' }),
+    S({ id: 'w_execute', cls: 'warrior', slot: 'small', mode: 'cone', name: '处决', cost: 25, cd: 12, type: 'arc', power: 3.5, powerLow: 9.0, lowPct: 0.35, range: 110, arc: 90, desc: '前方 90°/110px：目标 <35% 生命时 900%，否则 350%。' }),
+    S({ id: 'w_riposte', cls: 'warrior', slot: 'small', mode: 'self', name: '反击姿态', cost: 15, cd: 12, type: 'stance', dur: 2.5, counter: 6.0, desc: '2.5s 内格挡下一次攻击并反击 600%；未触发返还 30% 冷却。' }),
 
     /* ===== 战士 · 大招 ===== */
-    S({ id: 'w_storm', cls: 'warrior', slot: 'ult', name: '剑刃风暴', vis: 'blades', cost: 100, cd: 45, type: 'zone', self: true, dur: 3, tick: 0.5, power: 1.6, radius: 160, spdPct: -0.30, desc: '3s 内每 0.5s 对 160px 造成 160% 伤害，移速 −30%。' }),
-    S({ id: 'w_avatar', cls: 'warrior', slot: 'ult', name: '天神下凡', cost: 100, cd: 60, type: 'buff', dur: 8, buff: { dmgPct: 0.40, defPct: 0.30, slowImmune: 1 }, desc: '8s 内伤害 +40%、防御 +30%，免疫减速。' }),
-    S({ id: 'w_laststand', cls: 'warrior', slot: 'ult', name: '背水一战', cost: 100, cd: 75, type: 'buff', dur: 5, buff: { undying: 1, atkSpdPct: 0.80 }, healEnd: 0.25, desc: '5s 内不会死亡，攻速 +80%；结束后回复 25% 生命。' }),
-    S({ id: 'w_soulcut', cls: 'warrior', slot: 'ult', name: '斩魂', cost: 100, cd: 50, type: 'arc', power: 7.5, range: 130, arc: 70, executePct: 0.20, bossCap: 0.15, desc: '单目标 750%；目标 <20% 生命直接斩杀（Boss 上限 15%）。' }),
+    S({ id: 'w_storm', cls: 'warrior', slot: 'ult', mode: 'self', name: '剑刃风暴', vis: 'blades', cost: 100, cd: 45, type: 'zone', self: true, dur: 3, tick: 0.5, power: 5.5, radius: 170, spdPct: -0.25, desc: '3s 内每 0.5s 对 170px 造成 550% 伤害，移速 −25%。' }),
+    S({ id: 'w_avatar', cls: 'warrior', slot: 'ult', mode: 'self', name: '天神下凡', cost: 100, cd: 60, type: 'buff', dur: 8, buff: { dmgPct: 0.45, defPct: 0.35, slowImmune: 1 }, vis: { aura: '#ffd166', eyes: '#ffe6a3', trail: '#ffd166' }, desc: '8s 内伤害 +45%、防御 +35%，免疫减速。' }),
+    S({ id: 'w_laststand', cls: 'warrior', slot: 'ult', mode: 'self', name: '背水一战', cost: 100, cd: 75, type: 'buff', dur: 5, buff: { undying: 1, atkSpdPct: 1.0 }, healEnd: 0.25, vis: { aura: '#ff7a2f', eyes: '#ff8a4d' }, desc: '5s 内不会死亡，攻速 +100%；结束后回复 25% 生命。' }),
+    S({ id: 'w_soulcut', cls: 'warrior', slot: 'ult', mode: 'cone', name: '斩魂', cost: 100, cd: 50, type: 'arc', power: 24, range: 130, arc: 70, executePct: 0.20, bossCap: 0.15, charge: 0.4, desc: '蓄力 0.4s，70°/130px 单目标 2400%；目标 <20% 生命直接斩杀（Boss 上限 15%）。' }),
 
     /* ===== 射手 · 小技能 ===== */
-    S({ id: 'r_triple', cls: 'ranger', slot: 'small', name: '三连射', cost: 15, cd: 6, type: 'shot', power: 1.5, count: 3, spread: 12, speed: 900, range: 455, desc: '射出 3 支箭，每支 150% 伤害。' }),
-    S({ id: 'r_pierce', cls: 'ranger', slot: 'small', name: '穿透箭', cost: 18, cd: 7, type: 'shot', power: 2.7, count: 1, speed: 1100, range: 400, pierce: 99, desc: '直线 400px，穿透所有敌人，270%。' }),
-    S({ id: 'r_trap', cls: 'ranger', slot: 'small', name: '束缚陷阱', cost: 20, cd: 12, type: 'trap', power: 1.9, radius: 70, root: 1.5, dur: 6, desc: '放置 6s 陷阱，触发定身 1.5s 并造成 190%。' }),
-    S({ id: 'r_backjump', cls: 'ranger', slot: 'small', name: '后跃射击', cost: 12, cd: 8, type: 'dash', back: true, dist: 200, shot: { power: 1.7, count: 2 }, desc: '向后跃 200px，射出 2 支箭各 170%。' }),
-    S({ id: 'r_poison', cls: 'ranger', slot: 'small', name: '毒箭', cost: 14, cd: 6, type: 'shot', power: 1.7, count: 1, speed: 900, range: 430, poison: 0.45, poisonDur: 4, desc: '170% 伤害，中毒 4s（每秒 45%）。' }),
-    S({ id: 'r_rain', cls: 'ranger', slot: 'small', name: '箭雨', cost: 25, cd: 14, type: 'rain', atCursor: true, dur: 2, tick: 0.33, count: 4, power: 1.15, radius: 120, delay: 0.34, range: 430, desc: '在准心处降下 2s 箭雨：每 0.33s 落下 4 支箭，每支 115%。' }),
-    S({ id: 'r_hawk', cls: 'ranger', slot: 'small', name: '鹰眼', cost: 20, cd: 15, type: 'buff', dur: 6, buff: { critAdd: 0.25, critDmgAdd: 0.20 }, desc: '6s 内暴击 +25%、爆伤 +20%。' }),
-    S({ id: 'r_blast', cls: 'ranger', slot: 'small', name: '爆裂箭', cost: 22, cd: 10, type: 'shot', power: 2.8, count: 1, speed: 950, range: 420, explode: { radius: 100, power: 1.5 }, desc: '280% 伤害，100px 范围爆炸 150%。' }),
-    S({ id: 'r_mark', cls: 'ranger', slot: 'small', name: '标记', cost: 15, cd: 10, type: 'mark', dur: 8, amp: 0.25, desc: '目标受到伤害 +25%，持续 8s。' }),
-    S({ id: 'r_sprint', cls: 'ranger', slot: 'small', name: '疾跑', cost: 10, cd: 10, type: 'buff', dur: 3, buff: { spdPct: 0.45, nextHit: 0.50 }, desc: '3s 移速 +45%，下次射击伤害 +50%。' }),
-    S({ id: 'r_spread', cls: 'ranger', slot: 'small', name: '散射', cost: 18, cd: 9, type: 'shot', power: 1.15, count: 5, spread: 60, speed: 820, range: 330, desc: '前方 60° 射出 5 支箭，每支 115%。' }),
-    S({ id: 'r_shadow', cls: 'ranger', slot: 'small', name: '影袭箭', cost: 20, cd: 12, type: 'blink', dist: 180, shot: { power: 3.4 }, desc: '瞬移 180px 并射出 1 支 340% 的箭。' }),
+    S({ id: 'r_triple', cls: 'ranger', slot: 'small', mode: 'dir', name: '三连射', cost: 15, cd: 6, type: 'shot', power: 2.0, count: 3, spread: 8, stagger: 0.06, speed: 900, range: 455, pierceChance: 0.4, vis: 'triple', desc: '0.06s 依次射出 3 支箭，每支 200%；每支 40% 概率穿透 1 个敌人。' }),
+    S({ id: 'r_pierce', cls: 'ranger', slot: 'small', mode: 'dir', name: '穿透箭', cost: 18, cd: 7, type: 'shot', power: 5.5, count: 1, speed: 1100, range: 400, pierce: 99, falloff: 0.1, desc: '400px 直线穿透全部敌人 550%；每多穿 1 个 −10%（最低 70%）。' }),
+    S({ id: 'r_trap', cls: 'ranger', slot: 'small', mode: 'ground', name: '束缚陷阱', cost: 20, cd: 12, type: 'trap', power: 4.0, radius: 80, castRange: 300, root: 1.5, dur: 6, maxTargets: 3, desc: '在准心布置 6s 陷阱：触发定身 1.5s 并造成 400%，最多网住 3 个。' }),
+    S({ id: 'r_backjump', cls: 'ranger', slot: 'small', mode: 'dir', name: '后跃射击', cost: 12, cd: 8, type: 'dash', back: true, dist: 220, invuln: 0.2, shot: { power: 2.6, count: 2 }, desc: '向后跃 220px（0.2s 无敌）并射出 2 支箭，各 260%。' }),
+    S({ id: 'r_poison', cls: 'ranger', slot: 'small', mode: 'dir', name: '毒箭', cost: 14, cd: 6, type: 'shot', power: 3.0, count: 1, speed: 900, range: 430, poison: 1.2, poisonDur: 4, poisonStacks: 2, desc: '300% 伤害 + 中毒 120%/s ×4s（可叠 2 层），目标死亡时向 80px 扩散。' }),
+    S({ id: 'r_rain', cls: 'ranger', slot: 'small', mode: 'ground', name: '箭雨', cost: 25, cd: 14, type: 'rain', atCursor: true, dur: 2, tick: 0.4, count: 3, power: 1.0, radius: 120, castRange: 430, delay: 0.30, slow: 0.2, desc: '准心 120px 落下 2s 箭雨：每 0.4s 3 支，每支 100%；圈内敌人减速 20%。' }),
+    S({ id: 'r_hawk', cls: 'ranger', slot: 'small', mode: 'self', name: '鹰眼', cost: 20, cd: 15, type: 'buff', dur: 6, buff: { critAdd: 0.25, critDmgAdd: 0.30 }, vis: { aura: '#9be36b', eyes: '#b6f07d' }, desc: '6s 内暴击 +25%、爆伤 +30%；暴击刷新持续时间。' }),
+    S({ id: 'r_blast', cls: 'ranger', slot: 'small', mode: 'dir', name: '爆裂箭', cost: 22, cd: 10, type: 'shot', power: 4.2, count: 1, speed: 950, range: 420, explode: { radius: 110, power: 3.0, noPlayer: true }, desc: '420% 直伤，命中后 110px 爆炸 300%（不伤玩家，可暴击）。' }),
+    S({ id: 'r_mark', cls: 'ranger', slot: 'small', mode: 'lock', name: '标记', cost: 15, cd: 10, type: 'mark', dur: 8, amp: 0.30, transfer: 0.5, desc: '8s 内目标受伤 +30%；目标死亡时转移给最近敌人（剩余时间 50%）。' }),
+    S({ id: 'r_sprint', cls: 'ranger', slot: 'small', mode: 'self', name: '疾跑', cost: 10, cd: 10, type: 'buff', dur: 3, buff: { spdPct: 0.45, nextHit: 0.60 }, vis: { aura: '#7be0c0', trail: '#8ff0d0' }, desc: '3s 移速 +45%，下一次射击 +60%。' }),
+    S({ id: 'r_spread', cls: 'ranger', slot: 'small', mode: 'cone', name: '散射', cost: 18, cd: 9, type: 'shot', power: 1.6, count: 5, spread: 70, speed: 820, range: 380, nearBonus: 0.20, desc: '前方 70° 射出 5 支箭，每支 160%；目标 <150px 时每箭 +20%。' }),
+    S({ id: 'r_shadow', cls: 'ranger', slot: 'small', mode: 'dir', name: '影袭箭', cost: 20, cd: 12, type: 'blink', dist: 200, invuln: 0.15, shot: { power: 4.0 }, desc: '瞬移 200px 并射出 1 支 400% 的箭；落点附近必定暴击。' }),
 
     /* ===== 射手 · 大招 ===== */
-    S({ id: 'r_volley', cls: 'ranger', slot: 'ult', name: '万箭齐发', cost: 100, cd: 55, type: 'rain', atCursor: true, dur: 4, tick: 0.2, count: 3, power: 1.15, radius: 170, range: 560, delay: 0.22, desc: '在准心处降下 4s 箭雨：每 0.2s 落下 3 支箭，每支 115%。' }),
-    S({ id: 'r_snipe', cls: 'ranger', slot: 'ult', name: '致命狙击', cost: 100, cd: 45, type: 'shot', power: 17.0, count: 1, speed: 1500, range: 900, pierce: 99, charge: 1, executePct: 0.15, desc: '蓄力 1s，射出 1700% 穿透箭；目标 <15% 生命时斩杀。' }),
-    S({ id: 'r_clone', cls: 'ranger', slot: 'ult', name: '影分身', cost: 100, cd: 60, type: 'summon', kind: 'clone', count: 1, dur: 6, shot: { power: 1.4, rate: 0.5 }, desc: '召唤分身 6s，每秒射 2 支 140% 的箭。' }),
-    S({ id: 'r_hunt', cls: 'ranger', slot: 'ult', name: '猎杀时刻', cost: 100, cd: 70, type: 'buff', dur: 8, buff: { dmgPct: 0.50, spdPct: 0.25, atkSpdPct: 0.20 }, desc: '8s 内伤害 +50%、移速 +25%、攻速 +20%。' }),
+    S({ id: 'r_volley', cls: 'ranger', slot: 'ult', mode: 'ground', name: '万箭齐发', cost: 100, cd: 55, type: 'rain', atCursor: true, dur: 3, tick: 0.25, count: 3, power: 2.2, radius: 170, castRange: 560, delay: 0.20, desc: '准心 170px 落下 3s 箭雨：每 0.25s 3 支，每支 220%。' }),
+    S({ id: 'r_snipe', cls: 'ranger', slot: 'ult', mode: 'dir', name: '致命狙击', cost: 100, cd: 45, type: 'shot', power: 24, count: 1, speed: 1500, range: 900, pierce: 99, charge: 1, executePct: 0.15, desc: '按住蓄力 1s，射出 2400% 贯穿箭；目标 <15% 生命时斩杀。' }),
+    S({ id: 'r_clone', cls: 'ranger', slot: 'ult', mode: 'self', name: '影分身', cost: 100, cd: 60, type: 'summon', kind: 'clone', count: 1, dur: 6, shot: { power: 3.0, rate: 0.5 }, burst: 2.0, desc: '召唤分身 6s，每秒自动射 2 支 300% 的箭；消失时 100px 爆炸。' }),
+    S({ id: 'r_hunt', cls: 'ranger', slot: 'ult', mode: 'self', name: '猎杀时刻', cost: 100, cd: 70, type: 'buff', dur: 8, buff: { dmgPct: 0.50, spdPct: 0.25, atkSpdPct: 0.20 }, killExtend: 1, killExtendMax: 4, vis: { aura: '#ff3b30', eyes: '#ff2d2d', trail: '#ff5a3c' }, desc: '8s 内伤害 +50%、移速 +25%、攻速 +20%；击杀延长 1s（最多 +4s）。' }),
 
     /* ===== 法师 · 小技能 ===== */
-    S({ id: 'm_fireball', cls: 'mage', slot: 'small', name: '火球', cost: 30, cd: 6, type: 'channel', channel: 1.5, power: 3.0, radius: 105, burn: 0.25, burnDur: 3, desc: '原地吟唱 1.5s，在准心炸开 105px 火焰：300% 法强伤害，灼烧 3s（每秒 25%）。' }),
-    S({ id: 'm_ice', cls: 'mage', slot: 'small', name: '冰锥', cost: 22, cd: 5, type: 'icefall', power: 0.38, spikes: 5, radius: 120, spikeR: 44, slow: 0.45, slowDur: 3, desc: '在准心落下 5 根冰锥，每根 38% 法强伤害并减速 45%（3s）。' }),
-    S({ id: 'm_blink', cls: 'mage', slot: 'small', name: '闪现', cost: 20, cd: 9, type: 'blink', dist: 240, invuln: 0.5, desc: '瞬移 240px，0.5s 无敌。' }),
-    S({ id: 'm_missiles', cls: 'mage', slot: 'small', name: '奥术飞弹', cost: 18, cd: 6, type: 'shot', power: 0.55, count: 3, homing: true, speed: 520, range: 380, desc: '3 发追踪弹，每发 55%。' }),
-    S({ id: 'm_chain', cls: 'mage', slot: 'small', name: '闪电链', cost: 30, cd: 9, type: 'chain', power: 1.0, count: 3, radius: 180, desc: '弹射 3 个目标，每个 100%。' }),
-    S({ id: 'm_frostnova', cls: 'mage', slot: 'small', name: '冰霜新星', cost: 35, cd: 14, type: 'nova', power: 0.9, radius: 180, freeze: 1, desc: '180px 范围 90% 伤害，冻结 1s。' }),
-    S({ id: 'm_shield', cls: 'mage', slot: 'small', name: '法力护盾', cost: 25, cd: 15, type: 'shield', shield: 0.20, dur: 6, desc: '获得 20% 最大生命的护盾，6s。' }),
-    S({ id: 'm_burn', cls: 'mage', slot: 'small', name: '燃烧', cost: 30, cd: 10, type: 'dot', power: 0.35, dur: 6, radius: 110, desc: '目标灼烧 6s，每秒 35%。' }),
-    S({ id: 'm_rift', cls: 'mage', slot: 'small', name: '虚空裂隙', cost: 40, cd: 16, type: 'zone', dur: 2, tick: 0.4, power: 0.24, radius: 110, pull: 220, desc: '220px 区域牵引 2s，共造成 120% 伤害。' }),
-    S({ id: 'm_surge', cls: 'mage', slot: 'small', name: '法力涌流', cost: 0, cd: 18, type: 'buff', dur: 6, buff: { apPct: 0.35 }, drain: 5, desc: '6s 内法强 +35%，每秒消耗 5 法力。' }),
-    S({ id: 'm_meteor', cls: 'mage', slot: 'small', name: '陨石', cost: 45, cd: 15, type: 'meteor', delay: 1, radius: 120, power: 3.0, desc: '1s 后落下，120px 范围 300% 伤害。' }),
-    S({ id: 'm_image', cls: 'mage', slot: 'small', name: '镜像', cost: 30, cd: 20, type: 'summon', kind: 'decoy', count: 1, dur: 5, desc: '分身 5s，吸引敌人仇恨。' }),
+    S({ id: 'm_fireball', cls: 'mage', slot: 'small', mode: 'channel', name: '火球', cost: 30, cd: 6, type: 'channel', channel: 1.5, power: 4.5, radius: 105, castRange: 560, burn: 0.25, burnDur: 3, castSlow: 0.65, desc: '吟唱 1.5s（期间移速 −65%），在准心炸开 105px 火焰：450% 法强 + 灼烧 3s（每秒 25%）。' }),
+    S({ id: 'm_ice', cls: 'mage', slot: 'small', mode: 'ground', name: '冰锥', cost: 22, cd: 5, type: 'icefall', power: 0.9, spikes: 5, radius: 120, castRange: 520, spikeR: 44, slow: 0.45, slowDur: 3, repeatDecay: 0.15, desc: '准心落下 5 根冰锥，每根 90% 法强并减速 45%；同目标每多中 1 根 −15%。' }),
+    S({ id: 'm_blink', cls: 'mage', slot: 'small', mode: 'dir', name: '闪现', cost: 20, cd: 9, type: 'blink', dist: 240, invuln: 0.5, landPower: 1.5, landR: 60, desc: '瞬移 240px 并 0.5s 无敌；落地对 60px 内 150% 法强并击退。' }),
+    S({ id: 'm_missiles', cls: 'mage', slot: 'small', mode: 'lock', name: '奥术飞弹', cost: 18, cd: 6, type: 'shot', power: 1.6, count: 3, homing: true, speed: 520, range: 380, sameTarget: 0.10, grow: 0.25, vis: 'arcane', desc: '3 发追踪弹，每发 160% 法强（每级 +25%）；同一目标第 2/3 发 +10%。' }),
+    S({ id: 'm_chain', cls: 'mage', slot: 'small', mode: 'lock', name: '闪电链', cost: 30, cd: 9, type: 'chain', power: 2.1, count: 3, radius: 200, decay: 0.10, vsSlow: 0.25, grow: 0.45, selfJump: 0.10, desc: '弹射 3 个目标：首跳 210% 法强（每级 +45%），每跳 −10%；没有后续目标时跳向自己，只受该跳 10% 的伤害；对减速/冻结目标 +25%。' }),
+    S({ id: 'm_frostnova', cls: 'mage', slot: 'small', mode: 'self', name: '冰霜新星', cost: 35, cd: 14, type: 'nova', power: 2.8, radius: 190, freeze: 1, shieldIf: 3, shieldIfVal: 0.15, desc: '190px 范围 280% 法强并冻结 1s；命中 ≥3 个时获得 15% 护盾。' }),
+    S({ id: 'm_shield', cls: 'mage', slot: 'small', mode: 'self', name: '法力护盾', cost: 25, cd: 15, type: 'shield', shield: 0.25, dur: 6, breakInvuln: 0.5, resOnHit: 3, desc: '获得 25% 最大生命的护盾 6s；破碎时 0.5s 无敌，期间受击回 3 蓝。' }),
+    S({ id: 'm_burn', cls: 'mage', slot: 'small', mode: 'lock', name: '燃烧', cost: 30, cd: 10, type: 'dot', power: 4.8, dur: 6, spread: 90, spreadTime: 0.5, desc: '6s 内灼烧合计 480% 法强；目标死亡时向 90px 内扩散（剩余 50%）。' }),
+    S({ id: 'm_rift', cls: 'mage', slot: 'small', mode: 'ground', name: '虚空裂隙', cost: 40, cd: 16, type: 'zone', atCursor: true, dur: 2, tick: 0.4, power: 1.2, radius: 110, castRange: 520, pull: 120, burst: 2.0, desc: '2s 内每 0.4s 120% 并牵引；结束时内爆 200%。' }),
+    S({ id: 'm_surge', cls: 'mage', slot: 'small', mode: 'self', name: '法力涌流', cost: 0, cd: 18, type: 'buff', dur: 6, buff: { apPct: 0.35 }, drain: 5, vis: { aura: '#a06bff', eyes: '#c9a6ff' }, desc: '6s 内法强 +35%，每秒消耗 5 法力；蓝为 0 提前结束。' }),
+    S({ id: 'm_meteor', cls: 'mage', slot: 'small', mode: 'ground', name: '陨石', cost: 45, cd: 15, type: 'meteor', windup: 0.7, delay: 0.5, radius: 140, power: 3.6, grow: 0.12, castRange: 560, desc: '立正吟唱 0.7s（期间无法移动、无法普攻），0.5s 后砸落：140px 范围 360% 法强（不伤玩家）。' }),
+    S({ id: 'm_image', cls: 'mage', slot: 'small', mode: 'self', name: '镜像', cost: 30, cd: 20, type: 'summon', kind: 'decoy', count: 1, dur: 5, burst: 2.0, desc: '召唤镜像 5s，吸引敌人仇恨；消失时 100px 爆炸 200%。' }),
 
     /* ===== 法师 · 大招 ===== */
-    S({ id: 'm_blizzard', cls: 'mage', slot: 'ult', name: '暴风雪', cost: 120, cd: 60, type: 'zone', dur: 5, tick: 1, power: 1.0, radius: 200, slow: 0.4, desc: '5s 内 200px 区域每秒 100%，减速 40%。' }),
-    S({ id: 'm_ray', cls: 'mage', slot: 'ult', name: '湮灭射线', cost: 120, cd: 55, type: 'beam', dur: 3, dps: 1.9, length: 500, desc: '3s 直线 500px，每秒 190%。' }),
-    S({ id: 'm_stop', cls: 'mage', slot: 'ult', name: '时间停止', cost: 120, cd: 90, type: 'stop', dur: 3, bossDur: 1.5, desc: '冻结全场 3s（Boss 1.5s）。' }),
-    S({ id: 'm_resonance', cls: 'mage', slot: 'ult', name: '元素共鸣', cost: 120, cd: 75, type: 'buff', dur: 8, buff: { skillDmgPct: 0.60, cdrPct: 0.30 }, desc: '8s 内技能伤害 +60%、冷却 −30%。' })
+    S({ id: 'm_blizzard', cls: 'mage', slot: 'ult', mode: 'ground', name: '暴风雪', cost: 120, cd: 60, type: 'zone', atCursor: true, dur: 5, tick: 1, power: 3.0, radius: 200, castRange: 560, slow: 0.45, frostStack: 0.05, desc: '5s 内 200px 区域每秒 300% 法强并减速 45%；每秒叠冰霜（每层 +5% 受伤）。' }),
+    S({ id: 'm_ray', cls: 'mage', slot: 'ult', mode: 'dir', name: '湮灭射线', cost: 120, cd: 55, type: 'beam', dur: 3, dps: 4.5, length: 500, width: 34, desc: '3s 直线 500px 持续照射，每秒 450% 法强（每 0.25s 结算）。' }),
+    S({ id: 'm_stop', cls: 'mage', slot: 'ult', mode: 'self', name: '时间停止', cost: 120, cd: 90, type: 'stop', dur: 6, bossDur: 4, power: 3.0, desc: '冻结全场 6s（Boss 4s），结束时对全场造成 300% 法强伤害；期间玩家攻速 +20%。' }),
+    S({ id: 'm_resonance', cls: 'mage', slot: 'ult', mode: 'self', name: '元素共鸣', cost: 120, cd: 75, type: 'buff', dur: 8, buff: { skillDmgPct: 0.60, cdrPct: 0.30 }, vis: { aura: '#8f7bff', eyes: '#bfa8ff', trail: '#a894ff' }, desc: '8s 内技能伤害 +60%、冷却 −30%；每次技能命中叠 1 层共鸣（每层 +5%，最多 5 层）。' })
   ];
 
   /* ---------------- 天赋（12 × 3 职业，各 3 级） ---------------- */
@@ -114,6 +136,7 @@
     T('warrior', 'w_crit', '暴怒', '暴击 +5/8/12%', [0.05, 0.08, 0.12], { critAdd: [0.05, 0.08, 0.12] }),
     T('warrior', 'w_exec', '处刑', '对生命 <30% 的敌人伤害 +15/25/35%', [0.15, 0.25, 0.35], null, 'execbonus'),
     T('warrior', 'w_guard', '坚壁', '受到伤害 −5/8/12%', [0.05, 0.08, 0.12], { dmgTakenPct: [-0.05, -0.08, -0.12] }),
+    T('warrior', 'w_rage', '战意汲取', '普攻回复怒气 +25%/60%/100%（1 → 1.25/1.6/2 点）', [1.25, 1.6, 2.0], null, 'basicRes'),
 
     /* 射手 */
     T('ranger', 'r_multi', '多重箭', '普攻有 20/30/40% 概率射 2 箭', [0.2, 0.3, 0.4], null, 'multishot'),
@@ -165,7 +188,7 @@
     /* 射手 */
     B('ranger', 'b_arrow', '箭矢精通', '普攻加成 +8/14/22/30%', [0.08, 0.14, 0.22, 0.30], { basicBonus: [0.08, 0.14, 0.22, 0.30] }),
     B('ranger', 'b_trap', '陷阱大师', '陷阱伤害与范围 +30/50/80/120%', [0.30, 0.50, 0.80, 1.20], null, 'trapmaster'),
-    B('ranger', 'b_multi', '多重射击', '每次普攻额外 1 箭，单发 −25/20/15/10%', [0.25, 0.20, 0.15, 0.10], null, 'multishotbook'),
+    B('ranger', 'b_multi', '多重射击', '30/40/50/60% 概率额外射 1 箭（该箭 −20% 伤害）', [0.30, 0.40, 0.50, 0.60], null, 'multishotbook'),
     B('ranger', 'b_weak', '弱点洞察', '暴击 +6/10/15/22%', [0.06, 0.10, 0.15, 0.22], { critAdd: [0.06, 0.10, 0.15, 0.22] }),
     B('ranger', 'b_mark', '猎人印记', '被标记目标死亡时爆炸 80/120/170/240%', [0.80, 1.20, 1.70, 2.40], null, 'markboom'),
     B('ranger', 'b_wind', '疾风', '移速 +10/16/24/34%，攻速 +5/8/12/18%', [0.10, 0.16, 0.24, 0.34], { spdPct: [0.10, 0.16, 0.24, 0.34], atkSpdPct: [0.05, 0.08, 0.12, 0.18] }),
@@ -260,48 +283,79 @@
   /* hp/atk/def 为基准倍率，速度 px/s */
   D.MONSTERS = [
     { id: 'slime', name: '绿史莱姆', hp: 1.0, atk: 1.0, def: 1.0, spd: 60, r: 14, kind: 'melee', windup: 0.8, cd: 1.6, color: '#4f9e5c',
+      tiers: [{ at: 3, moves: ['splitling'] }, { at: 5, moves: ['splitling', 'goo'] }],
       tag: '近战 · 蓄力', desc: '坑道里最常见的软体生物。贴近后蓄力 0.8s 才扑咬，蓄力时脚下会亮起红圈——走出圈外就能让它扑空。' },
     { id: 'slime2', name: '黄史莱姆', hp: 0.8, atk: 0.8, def: 0.8, spd: 88, r: 13, kind: 'bomber', windup: 0.5, boom: 74, color: '#d8a93b',
+      tiers: [{ at: 3, moves: ['triplebomb'] }, { at: 5, moves: ['triplebomb', 'firebomb'] }],
       tag: '远程 · 炸弹', desc: '不会咬人，但会隔着距离往你脚下抛炸弹（1.25s 引信）。死亡后原地留下 1.5s 引信，爆炸不分敌我——别在怪堆里杀它。' },
     { id: 'skeleton', name: '骷髅战士', hp: 1.3, atk: 1.2, def: 1.0, spd: 84, r: 13, kind: 'melee', windup: 0.6, cd: 1.5, color: '#cfc8b6',
+      tiers: [{ at: 3, moves: ['combo'] }, { at: 5, moves: ['combo', 'guard'] }],
       tag: '近战 · 扇形', desc: '起手 0.6s 后正面扇形劈砍，起手瞬间会锁定朝向。层数越深抬手越快，绕到背后就能躲开。' },
     { id: 'archer', name: '骷髅弓手', hp: 0.9, atk: 1.1, def: 0.8, spd: 70, r: 12, kind: 'ranged', windup: 0.9, cd: 2.0, range: 320, color: '#c8bfa6',
+      tiers: [{ at: 3, moves: ['aimline'] }, { at: 5, moves: ['aimline', 'kite'] }],
       tag: '远程 · 直线', desc: '始终保持距离拉弓，箭矢直线飞行、可以走位躲开。被近身时非常脆弱，优先冲脸。' },
     { id: 'bat', name: '蝙蝠', hp: 0.6, atk: 0.7, def: 0.5, spd: 130, r: 10, kind: 'erratic', windup: 0.35, cd: 1.1, color: '#7a5c86',
+      tiers: [{ at: 3, moves: ['dive'] }, { at: 5, moves: ['dive', 'orbit'] }],
       tag: '突进 · 飘忽', desc: '速度极快、轨迹飘忽，血量很低。容易越过前排贴脸，用范围技能一次清掉。' },
     { id: 'gargoyle', name: '石像鬼', hp: 2.2, atk: 1.3, def: 2.0, spd: 45, r: 17, kind: 'tank', windup: 0.8, cd: 1.8, frontDR: 0.5, color: '#6d7480',
+      tiers: [{ at: 3, moves: ['slam'] }, { at: 5, moves: ['slam', 'berserk'] }],
       tag: '重甲 · 正面减伤', desc: '石壳让它正面减伤 50%，硬得离谱。绕到侧后方再打，或者用控制技能定住。' },
     { id: 'corpse', name: '腐尸', hp: 1.1, atk: 1.0, def: 0.9, spd: 55, r: 14, kind: 'melee', windup: 0.7, cd: 1.7, deathGas: 1, color: '#6f8a5e',
+      tiers: [{ at: 3, moves: ['gasheal'] }, { at: 5, moves: ['gasheal', 'revive'] }],
       tag: '近战 · 毒气', desc: '移动缓慢，但死亡时会在原地释放毒气，站在里面会持续掉血。杀完记得挪步。' },
     { id: 'warlock', name: '邪术师', hp: 0.9, atk: 1.0, def: 0.7, spd: 60, r: 13, kind: 'support', windup: 0.6, cd: 6, color: '#8a5a9c',
+      tiers: [{ at: 3, moves: ['shieldally'] }, { at: 5, moves: ['shieldally', 'reanimate'] }],
       tag: '辅助 · 护盾', desc: '不近战，会远远给同伴套护盾、拖延你的清场速度。留到最后会很难受，优先点掉。' },
     { id: 'shield', name: '盾卫', hp: 1.6, atk: 1.1, def: 1.4, spd: 50, r: 15, kind: 'tank', windup: 0.75, cd: 1.9, frontBlock: 0.7, color: '#8a7a55',
+      tiers: [{ at: 3, moves: ['bash'] }, { at: 5, moves: ['bash', 'ragebreak'] }],
       tag: '重甲 · 正面格挡', desc: '正面格挡 70% 伤害，正面硬刚几乎打不动。用控制、绕后，或者干脆先清别的。' },
-    { id: 'burster', name: '自爆虫', hp: 0.5, atk: 1.5, def: 0.5, spd: 150, r: 11, kind: 'burster', windup: 0.4, boom: 70, color: '#c25b3a',
-      tag: '自爆 · 高速', desc: '高速冲脸，靠近后引爆自己，死亡也会炸。远程点掉，别让它贴到身上。' }
+    { id: 'burster', name: '自爆虫', hp: 0.5, atk: 1.5, def: 0.5, spd: 150, r: 11, kind: 'burster', windup: 0.4, boom: 78, color: '#c25b3a',
+      tiers: [{ at: 3, moves: ['chain'] }, { at: 5, moves: ['chain', 'split'] }],
+      tag: '自爆 · 高速', desc: '高速冲脸，贴近后蓄 0.6s 自爆，伤害很高；被打死也会在 1.2s 后炸。远程点掉，别让它贴到身上。' }
   ];
 
   /* ---------------- Boss 原型 ---------------- */
+  /* 波次主题：同一波只出主题内的怪，用来制造可读的组合压力 */
+  D.WAVE_THEMES = [
+    { id: 'siege', name: '远程压制', min: 2, kinds: ['archer', 'skeleton'] },
+    { id: 'rush', name: '冲锋阵', min: 3, kinds: ['bat', 'gargoyle'] },
+    { id: 'wall', name: '盾阵', min: 3, kinds: ['shield', 'archer'] },
+    { id: 'split', name: '分裂潮', min: 3, kinds: ['slime', 'burster'] },
+    { id: 'toxic', name: '毒雾阵地', min: 5, kinds: ['corpse', 'warlock'] },
+    { id: 'bomb', name: '自爆陷阱', min: 4, kinds: ['burster', 'slime2'] }
+  ];
+
   D.BOSSES = [
     { id: 'fallen', name: '堕甲者', hpMul: 12, atkMul: 1.6, defAdd: 12,
+      phaseNames: ['守层者', '裂地', '狂怒'], field: { name: '熔岩地脉', color: '#ff7a3c' },
       phases: [
         { at: 1.0, moves: ['slam'] },
         { at: 0.6, moves: ['slam', 'charge'] },
         { at: 0.3, moves: ['slam', 'charge', 'summon'] }
       ] },
     { id: 'bonelord', name: '白骨领主', hpMul: 12, atkMul: 1.6, defAdd: 12,
+      phaseNames: ['白骨领主', '骨雨', '终局'], field: { name: '尸骨地脉', color: '#c8b6ff' },
       phases: [
         { at: 1.0, moves: ['bonefan'] },
         { at: 0.6, moves: ['bonefan', 'summon'] },
         { at: 0.3, moves: ['bonefan', 'summon', 'rain'] }
       ] },
     { id: 'abyss', name: '深渊法师', hpMul: 12, atkMul: 1.6, defAdd: 12,
+      phaseNames: ['深渊法师', '虚空侵蚀', '终局'], field: { name: '虚空地脉', color: '#8a6bff' },
       phases: [
         { at: 1.0, moves: ['homing'] },
         { at: 0.6, moves: ['homing', 'blink'] },
         { at: 0.3, moves: ['homing', 'blink', 'bullet'] }
       ] },
+    { id: 'abyss_lord', name: '深渊之主', hpMul: 14, atkMul: 1.75, defAdd: 14, final: true,
+      phaseNames: ['深渊之主', '深渊回响', '终焉'], field: { name: '深渊地脉', color: '#ff5c8a' },
+      phases: [
+        { at: 1.0, moves: ['homing', 'bonefan'] },
+        { at: 0.6, moves: ['homing', 'bonefan', 'blink', 'bullet'] },
+        { at: 0.3, moves: ['homing', 'bonefan', 'blink', 'bullet', 'rain', 'laser'] }
+      ] },
     { id: 'colossus', name: '巨像', hpMul: 12, atkMul: 1.6, defAdd: 12,
+      phaseNames: ['巨像', '震地', '终局'], field: { name: '震地地脉', color: '#ffb45c' },
       phases: [
         { at: 1.0, moves: ['quake'] },
         { at: 0.6, moves: ['quake', 'laser'] },
@@ -351,7 +405,7 @@
   D.TALENT_MAP = {}; D.TALENTS.forEach(function (t) { D.TALENT_MAP[t.id] = t; });
   D.BOOK_MAP = {}; D.BOOKS.forEach(function (b) { D.BOOK_MAP[b.id] = b; });
   D.ITEM_MAP = {}; D.ITEMS.forEach(function (i) { D.ITEM_MAP[i.id] = i; });
-  D.SKILL_SCALE = 1.85;   /* 技能相对普攻的全局倍率，调技能手感改这里 */
+  D.SKILL_SCALE = 1;   /* 技能相对普攻的全局倍率，调技能手感改这里 */
   D.MON_MAP = {}; D.MONSTERS.forEach(function (m) { D.MON_MAP[m.id] = m; });
   D.EVENT_MAP = {}; D.EVENTS.forEach(function (e) { D.EVENT_MAP[e.id] = e; });
 
