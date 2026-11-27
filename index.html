@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>下落 · Descent</title>
+<link rel="stylesheet" href="src/style.css" />
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<!-- HUD -->
+<div id="hud" class="hidden">
+  <div class="hud-top">
+    <div class="hud-left">
+      <div class="hp-row">
+        <div class="bar hp"><i id="hp-fill"></i><span id="hp-text">0 / 0</span></div>
+      </div>
+      <div class="exp-row">
+        <span id="lv-text">Lv.1</span>
+        <div class="bar exp"><i id="exp-fill"></i></div>
+        <span id="floor-text">第 1 层 · 1 / 5</span>
+      </div>
+    </div>
+    <div class="hud-right">
+      <div class="gold-pill">◈ <b id="gold-text">0</b></div>
+      <button class="pt-badge hidden" id="pt-badge">技能点 <b id="pt-badge-n">0</b></button>
+      <div class="wave-pill" id="wave-text"></div>
+    </div>
+  </div>
+
+  <div id="boss-bar" class="hidden">
+    <div class="boss-name" id="boss-name">守层者</div>
+    <div class="boss-track"><i id="boss-fill"></i></div>
+  </div>
+
+  <div class="hud-bottom">
+    <div class="slots-wrap">
+      <div class="rage" id="rage">
+        <span class="rage-lab" id="rage-lab">怒气</span>
+        <div class="rage-track"><i id="rage-fill"></i></div>
+        <span class="rage-num" id="rage-num">0 / 100</span>
+      </div>
+    <div class="slots">
+      <div class="slot" id="slot-q"><span class="sk-key">Q</span><span class="sk-name">—</span><b class="sk-cost" id="cost-q"></b><i class="sk-cd"></i></div>
+      <div class="slot" id="slot-e"><span class="sk-key">E</span><span class="sk-name">—</span><b class="sk-cost" id="cost-e"></b><i class="sk-cd"></i></div>
+      <div class="slot ult" id="slot-r"><span class="sk-key">R</span><span class="sk-name">—</span><b class="sk-cost" id="cost-r"></b><i class="sk-cd"></i></div>
+    </div>
+    </div>
+    <div class="hud-tip">K 技能 · C 属性 · Esc 暂停</div>
+    <div class="potion-bar" id="potion-bar"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<!-- 标题 -->
+<div id="scr-title" class="screen hidden">
+  <div class="title-wrap">
+    <div class="logo">下落</div>
+    <div class="logo-sub">DESCENT · 七层之下</div>
+    <p class="meta-line" id="meta-line"></p>
+    <div class="title-actions">
+      <button class="btn primary" id="btn-start">开始新的下潜</button>
+      <button class="btn hidden" id="btn-continue">继续上次下潜</button>
+      <button class="btn hidden" id="btn-load">加载下潜记录</button>
+      <button class="btn ghost" id="btn-help">操作说明</button>
+    </div>
+    <p class="title-foot">WASD 移动 · 鼠标瞄准 · 左键按住蓄力、松开出招 · Q/E/R 技能 · 空格反向闪避 · Esc 暂停</p>
+  </div>
+</div>
+
+<!-- 选职业 -->
+<div id="scr-select" class="screen hidden">
+  <div class="select-wrap">
+    <h2>选择你的下潜者</h2>
+    <div class="class-grid">
+      <button class="class-card" data-class="warrior">
+        <canvas width="464" height="452"></canvas>
+        <div class="cc-body">
+          <div class="cc-head"><b class="cc-name">战士</b><i class="cc-role">近战 · 重甲</i></div>
+          <p class="cc-desc">短扇形近战，护盾与斩杀。用怒气换爆发。</p>
+          <div class="cc-stats">
+            <span class="cc-stat"><i>生命</i><b><span style="width:100%"></span></b><em>650</em></span>
+            <span class="cc-stat"><i>攻击</i><b><span style="width:88%"></span></b><em>30</em></span>
+            <span class="cc-stat"><i>移速</i><b><span style="width:74%"></span></b><em>205</em></span>
+          </div>
+          <span class="cc-tag">已解锁 · 点击或按 1</span>
+        </div>
+      </button>
+      <button class="class-card" data-class="ranger">
+        <canvas width="464" height="452"></canvas>
+        <div class="cc-body">
+          <div class="cc-head"><b class="cc-name">射手</b><i class="cc-role">远程 · 单发</i></div>
+          <p class="cc-desc">直线弹丸，装备收益最高。被近身就很脆。</p>
+          <div class="cc-stats">
+            <span class="cc-stat"><i>生命</i><b><span style="width:80%"></span></b><em>520</em></span>
+            <span class="cc-stat"><i>攻击</i><b><span style="width:82%"></span></b><em>28</em></span>
+            <span class="cc-stat"><i>移速</i><b><span style="width:80%"></span></b><em>220</em></span>
+          </div>
+          <span class="cc-tag">已解锁 · 点击或按 2</span>
+        </div>
+      </button>
+      <button class="class-card" data-class="mage">
+        <canvas width="464" height="452"></canvas>
+        <div class="cc-body">
+          <div class="cc-head"><b class="cc-name">法师</b><i class="cc-role">远程 · 法术</i></div>
+          <p class="cc-desc">法弹偏弱，靠 Q/E/R 与法强装备爆发。</p>
+          <div class="cc-stats">
+            <span class="cc-stat"><i>生命</i><b><span style="width:70%"></span></b><em>460</em></span>
+            <span class="cc-stat"><i>攻击</i><b><span style="width:64%"></span></b><em>22</em></span>
+            <span class="cc-stat"><i>移速</i><b><span style="width:58%"></span></b><em>160</em></span>
+          </div>
+          <span class="cc-tag">已解锁 · 点击或按 3</span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- 地图 -->
+<div id="scr-map" class="screen hidden">
+  <div class="panel map-panel">
+    <div class="panel-head">
+      <div>
+        <h2 id="map-title">第 1 层</h2>
+        <p class="sub" id="map-sub"></p>
+      </div>
+      <div class="head-actions"><button class="mini-btn ghost" id="btn-map-skills">技能</button><button class="mini-btn ghost" id="btn-map-help">?</button></div>
+    </div>
+    <div class="map-stats">
+      <span>◈ <b id="map-gold">0</b></span>
+      <span>♥ <b id="map-hp">0 / 0</b></span>
+      <span id="map-lv">Lv.1</span>
+      <span class="mini-group"><i>书</i><span class="mini-row" id="map-books"></span></span>
+      <span class="mini-group"><i>装</i><span class="mini-row" id="map-equip"></span></span>
+    </div>
+    <div class="doors" id="map-doors"></div>
+    <p class="hint">选择一扇门，深入一层。数字键 1–3 也可以。</p>
+  </div>
+</div>
+
+<!-- 商店 -->
+<div id="scr-skills" class="screen hidden">
+  <div class="panel wide skills-panel">
+    <div class="panel-head">
+      <div><h2>技能</h2><p class="sub">技能点激活，金币升级，装配到 Q / E / R。</p></div>
+      <div class="sk-meta"><span class="gold-pill">◈ <b id="sk-gold">0</b></span><span class="pt-pill">技能点 <b id="sk-points">0</b></span></div>
+    </div>
+    <div class="loadout" id="sk-loadout"></div>
+    <div class="skill-list" id="sk-list"></div>
+    <button class="btn ghost sk-back" id="btn-skills-back">返回</button>
+  </div>
+</div>
+
+<div id="scr-shop" class="screen hidden">
+  <div class="panel wide">
+    <div class="panel-head">
+      <div><h2>流浪商人</h2><p class="sub">他什么都有，什么都贵。</p></div>
+      <div class="gold-pill">◈ <b id="shop-gold">0</b></div>
+    </div>
+    <div class="shop-grid" id="shop-items"></div>
+    <div class="shop-row" id="shop-potions"></div>
+    <div class="sec-h">你的装备 · 可出售（四折）</div>
+    <div class="shop-owned" id="shop-owned"></div>
+    <div class="shop-row">
+      <button class="shop-potion wide" id="shop-book"></button>
+    </div>
+    <button class="btn ghost shop-leave" id="btn-shop-leave">离开商店 · 继续下潜</button>
+  </div>
+</div>
+
+<!-- 事件 -->
+<div id="scr-event" class="screen hidden">
+  <div class="panel">
+    <h2 id="ev-name">事件</h2>
+    <p class="sub" id="ev-desc"></p>
+    <div class="ev-options" id="ev-options"></div>
+  </div>
+</div>
+
+<div id="scr-eventresult" class="screen hidden">
+  <div class="panel narrow">
+    <p class="evr-msg" id="evr-msg"></p>
+    <button class="btn primary" id="btn-evr-ok">继续</button>
+  </div>
+</div>
+
+<!-- 战利品 -->
+<div id="scr-loot" class="screen hidden">
+  <div class="panel wide">
+    <h2>战利品</h2>
+    <p class="sub" id="loot-sub"></p>
+    <div class="loot-grid" id="loot-cards"></div>
+  </div>
+</div>
+
+<!-- 升级 -->
+<div id="scr-levelup" class="screen hidden">
+  <div class="panel wide">
+    <h2>升级</h2>
+    <p class="sub" id="lu-sub"></p>
+    <div class="talent-grid" id="lu-cards"></div>
+  </div>
+</div>
+
+<!-- 暂停 -->
+<div id="scr-pause" class="screen hidden">
+  <div class="panel narrow">
+    <h2>暂停</h2>
+    <p class="sub">深处的寂静里，你能听见自己的心跳。</p>
+    <div class="stack">
+      <button class="btn primary" id="btn-resume">继续下潜</button>
+      <button class="btn ghost" id="btn-pause-save">保存并退出</button>
+      <button class="btn ghost" id="btn-pause-skills">技能</button>
+      <button class="btn ghost" id="btn-pause-bestiary">图鉴</button>
+      <button class="btn ghost" id="btn-pause-help">操作说明</button>
+      <button class="btn danger" id="btn-pause-abandon">放弃本次下潜</button>
+    </div>
+  </div>
+</div>
+
+<!-- 图鉴 -->
+<div id="scr-bestiary" class="screen hidden">
+  <div class="panel wide bestiary-panel">
+    <h2>图鉴</h2>
+    <p class="sub">坑道里已经记录下来的敌人。知道它们怎么出手，比多一把剑有用。</p>
+    <div id="bst-grid" class="bst-grid"></div>
+    <button class="btn" id="btn-bestiary-back">返回</button>
+  </div>
+</div>
+
+<!-- 死亡 -->
+<div id="scr-dead" class="screen hidden">
+  <div class="panel narrow">
+    <h2 class="danger-title">你倒下了</h2>
+    <div class="stat-grid" id="dead-stats"></div>
+    <div class="stack">
+      <button class="btn primary" id="btn-retry">再来一次</button>
+      <button class="btn ghost" id="btn-dead-title">回到标题</button>
+    </div>
+  </div>
+</div>
+
+<!-- 通关 -->
+<div id="scr-clear" class="screen hidden">
+  <div class="panel narrow">
+    <h2 class="gold-title">你走出来了</h2>
+    <p class="sub">第七层的门在你身后合拢。上面有光。</p>
+    <div class="stat-grid" id="clear-stats"></div>
+    <div class="stack">
+      <button class="btn primary" id="btn-clear-title">回到标题</button>
+    </div>
+  </div>
+</div>
+
+<!-- 角色面板 -->
+<div id="scr-stats" class="screen hidden">
+  <div class="panel wide stats-panel">
+    <div class="panel-head">
+      <div><h2 id="st-title">角色</h2><p class="sub" id="st-sub"></p></div>
+      <div class="sk-meta" id="st-meta"></div>
+    </div>
+    <div class="st-cols">
+      <div class="st-col">
+        <h3 class="st-h">属性</h3>
+        <div class="st-grid" id="st-grid"></div>
+      </div>
+      <div class="st-col">
+        <h3 class="st-h">天赋</h3>
+        <div class="st-talents" id="st-talents"></div>
+        <h3 class="st-h">技能书</h3>
+        <div class="st-books" id="st-books"></div>
+      </div>
+    </div>
+    <h3 class="st-h">装备</h3>
+    <div class="st-equip" id="st-equip"></div>
+    <button class="btn ghost sk-back" id="btn-stats-back">关闭（C / Esc）</button>
+  </div>
+</div>
+
+<!-- 帮助 -->
+<div id="scr-help" class="screen hidden">
+  <div class="panel">
+    <h2>操作说明</h2>
+    <div class="help-grid">
+      <div class="help-row"><kbd>W A S D</kbd><span>移动</span></div>
+      <div class="help-row"><kbd>鼠标</kbd><span>瞄准方向</span></div>
+      <div class="help-row"><kbd>左键</kbd><span>按住蓄力，松开出招（≥0.45s 为重击）</span></div>
+      <div class="help-row"><kbd>Q / E</kbd><span>两个小技能</span></div>
+      <div class="help-row"><kbd>R</kbd><span>大招 · 消耗怒气，冷却结束可再次施放</span></div>
+      <div class="help-row"><kbd>空格</kbd><span>向移动方向的反方向闪避（短暂无敌）</span></div>
+      <div class="help-row"><kbd>C</kbd><span>角色面板（属性 / 天赋 / 技能书 / 装备，战斗中打开会暂停）</span></div>
+      <div class="help-row"><kbd>K</kbd><span>技能面板（用技能点激活、金币升级、装配 Q/E/R）</span></div>
+      <div class="help-row"><kbd>Esc</kbd><span>暂停</span></div>
+    </div>
+    <button class="btn ghost" id="btn-help-back">返回</button>
+  </div>
+</div>
+
+<!-- 存档 -->
+<div id="scr-saves" class="screen hidden">
+  <div class="panel wide">
+    <h2>下潜记录</h2>
+    <div class="save-list" id="save-list"></div>
+    <button class="btn ghost" id="btn-saves-back">返回</button>
+  </div>
+</div>
+
+<script src="src/util.js"></script>
+<script src="src/art.js"></script>
+<script src="src/portrait.js"></script>
+<script src="src/data.js"></script>
+<script src="src/run.js"></script>
+<script src="src/skills.js"></script>
+<script src="src/game.js"></script>
+<script src="src/render.js"></script>
+<script src="src/ui.js"></script>
+<script>
+  window.addEventListener('DOMContentLoaded', function () { DSC.UI.init(); });
+</script>
+</body>
+</html>

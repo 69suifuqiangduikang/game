@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>职业立绘 · 预览</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #05070b; color: #dfe6f3;
+    font-family: ui-sans-serif, system-ui, "Segoe UI", "Microsoft YaHei", sans-serif; }
+  body { display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; }
+  .p { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .p canvas { width: 340px; height: 425px; display: block; border-radius: 10px;
+    background: #080b11; box-shadow: 0 10px 40px rgba(0,0,0,.6); }
+  .p span { font-size: 12px; letter-spacing: .3em; color: #7f8ea3; }
+  body.big .p canvas { width: 520px; height: 650px; }
+  body.big .p:not(.on) { display: none; }
+</style>
+</head>
+<body>
+<div class="p" id="p-warrior"><canvas width="680" height="850"></canvas><span>战 士</span></div>
+<div class="p" id="p-ranger"><canvas width="680" height="850"></canvas><span>射 手</span></div>
+<div class="p" id="p-mage"><canvas width="680" height="850"></canvas><span>法 师</span></div>
+<script src="src/util.js"></script>
+<script src="src/art.js"></script>
+<script src="src/portrait.js"></script>
+<script>
+  var q = new URLSearchParams(location.search);
+  if (q.get('big')) {
+    document.body.className = 'big';
+    var el = document.getElementById('p-' + q.get('big'));
+    if (el) el.className = 'p on';
+  }
+  ['warrior', 'ranger', 'mage'].forEach(function (cls) {
+    var cv = document.querySelector('#p-' + cls + ' canvas');
+    var g = cv.getContext('2d');
+    if (DSC.drawClassPortrait) DSC.drawClassPortrait(g, cls, cv.width, cv.height, 1.6);
+  });
+</script>
+</body>
+</html>
