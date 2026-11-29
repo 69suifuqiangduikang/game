@@ -628,7 +628,7 @@ const scenario = String.raw`
   G.enemies = [];
   G.run.layer = 7;
   G.startBoss();
-  const bossName = G.boss.name, bossMul = +(G.boss.max / (300 * Math.pow(1.32, 6))).toFixed(2);
+  const bossName = G.boss.name, bossMul = +(G.boss.max / (300 * G.enemyHpRate(7, true) * (1 + 0.05 * G.run.stage))).toFixed(2);
   G.bossCast(G.boss, 'rain');
   const castBefore = G.boss.castT > 0;
   G.boss.castD = G.boss.castNeed;
@@ -1115,6 +1115,64 @@ const scenario = String.raw`
   G.run.layer = 7; G.startBoss(); var b7 = G.boss.gold;
   R.t57 = { n1: n1, n7: n7, el1: el1, el7: el7, b1: b1, b7: b7 };
 
+  /* T64 v0.4 成长斜率：HP 2.8/3×、ATK 1.2/1.5×、DEF 2.5/3×、弓手箭速 320→576 封顶 */
+  var g64 = {
+    hp2: +G.enemyHpRate(2, false).toFixed(3), hp2b: +G.enemyHpRate(2, true).toFixed(3),
+    at2: +G.enemyAtkRate(2, false).toFixed(3), at2b: +G.enemyAtkRate(2, true).toFixed(3),
+    def: G.enemyDefSlope(false), defb: G.enemyDefSlope(true)
+  };
+  G.run.layer = 1; var a1 = Math.round(G.arrowSpeed());
+  G.run.layer = 7; var a7 = Math.round(G.arrowSpeed());
+  G.run.layer = 9; var a9 = Math.round(G.arrowSpeed());
+  R.t64 = Object.assign(g64, { a1: a1, a7: a7, a9: a9 });
+  G.run.layer = 1;
+
+  /* T67 盾击护盾 = 60% 当前生命（命中 ≥2 个），命中 1 个不给 */
+  (function () {
+    const out = {};
+    d.start('warrior', 4242); d.tick(20); G.state = 'play';
+    const p0 = G.player; p0.aim = 0; p0.res = 100; p0.hp = 650; p0.shield = 0;
+    G.enemies = []; G.curWave = null; G.waveQueue = [];
+    const a1 = G.spawnMonster('slime'); a1.x = p0.x + 60; a1.y = p0.y;
+    const a2 = G.spawnMonster('slime'); a2.x = p0.x + 60; a2.y = p0.y + 40;
+    out.two = +(DSC.castSkill(G, 'w_bash'), p0.shield).toFixed(1);
+    out.wantTwo = +(p0.hp * 0.2).toFixed(1);
+    p0.shield = 0; G.cds = {}; G.enemies = [G.spawnMonster('slime')];
+    G.enemies[0].x = p0.x + 60; G.enemies[0].y = p0.y;
+    DSC.castSkill(G, 'w_bash'); out.single = p0.shield;
+    p0.hp = 200; p0.shield = 0; G.cds = {}; G.enemies = [G.spawnMonster('slime'), G.spawnMonster('slime')];
+    G.enemies.forEach(function (e, i) { e.x = p0.x + 60; e.y = p0.y + i * 40; });
+    DSC.castSkill(G, 'w_bash'); out.low = +p0.shield.toFixed(1); out.wantLow = +(200 * 0.2).toFixed(1);
+    // Lv5 = 30% 当前生命
+    p0.hp = 650; p0.shield = 0; G.cds = {}; p0.res = 100; G.run.skillLv['w_bash'] = 5;
+    G.enemies = [G.spawnMonster('slime'), G.spawnMonster('slime')];
+    G.enemies.forEach(function (e, i) { e.x = p0.x + 60; e.y = p0.y + i * 40; });
+    DSC.castSkill(G, 'w_bash'); out.bash5 = +p0.shield.toFixed(1); out.wantBash5 = 195;
+    G.run.skillLv['w_bash'] = 1;
+    // 冰霜新星：150% 法强 → Lv5 250%
+    d.start('mage', 4242); d.tick(20); G.state = 'play';
+    const p1 = G.player; p1.res = 999; p1.aim = 0; p1.shield = 0; G.run.unlocked['m_frostnova'] = 1;
+    const ap1 = G.stats().ap; out.ap = ap1;
+    G.enemies = []; G.curWave = null;
+    for (let i = 0; i < 3; i++) { const m = G.spawnMonster('slime'); m.x = p1.x + 40 + i * 10; m.y = p1.y + i * 20; }
+    G.cds = {}; G.run.skillLv['m_frostnova'] = 1; p1.shield = 0; DSC.castSkill(G, 'm_frostnova');
+    out.nova1 = +p1.shield.toFixed(1); out.wantNova1 = +(ap1 * 1.5).toFixed(1);
+    G.enemies = []; G.curWave = null;
+    for (let i = 0; i < 3; i++) { const m = G.spawnMonster('slime'); m.x = p1.x + 40 + i * 10; m.y = p1.y + i * 20; }
+    G.cds = {}; G.run.skillLv['m_frostnova'] = 5; p1.shield = 0; DSC.castSkill(G, 'm_frostnova');
+    out.nova5 = +p1.shield.toFixed(1); out.wantNova5 = +(ap1 * 2.5).toFixed(1);
+    R.t67 = out;
+  })();
+
+  /* T66 防御百分比减伤：防/(防+80) */
+  R.t66 = {
+    d0: +G.defMul({ def: 0 }).toFixed(3),
+    dHalf: +G.defMul({ def: 80 }).toFixed(3),
+    dThird: +G.defMul({ def: 160 }).toFixed(3),
+    pen: +G.defMul({ def: 80 }, 0.5).toFixed(3),
+    cut: +G.defMul({ def: 80, defCutT: 1, defCut: -0.5 }).toFixed(3)
+  };
+
   /* T58 精英词缀/动作小窗（右上角） */
   d.start('warrior', 9058); d.tick(20);
   G.enemies = []; G.curWave = null; G.waveQueue = []; G.waveIdx = -1;
@@ -1165,8 +1223,10 @@ const scenario = String.raw`
     eb.x = G.player.x + 50; eb.y = G.player.y; eb.hp = eb.max = 1e6; eb.def = 30; eb.shield = 0;
     G.player.aim = 0;
     out.def0 = Math.round(G.effDef(eb)); out.d0 = Math.round(G.basicDamage(eb, 1).dmg);
+    out.m0 = +G.defMul(eb, 0).toFixed(3);
     DSC.castSkill(G, 'w_break'); d.tick(2);
     out.def1 = Math.round(G.effDef(eb)); out.d1 = Math.round(G.basicDamage(eb, 1).dmg);
+    out.m1 = +G.defMul(eb, 0).toFixed(3);
     d.start('warrior', 4242); d.tick(130); G.player.res = 999; d.skill('w_warcry');
     out.atk0 = Math.round(G.stats().atk); DSC.castSkill(G, 'w_warcry'); out.atk1 = Math.round(G.stats().atk);
     d.start('warrior', 4242); d.tick(130); G.player.res = 999; d.skill('w_avatar');
@@ -1198,6 +1258,55 @@ const scenario = String.raw`
     var sp1 = G.run.skillPoints;
     var e2 = DSC.unlockSkill(G.run, 'm_surge');
     R.t63.mageUnlock = { e1: e1, sp1: sp1, e2: e2, sp2: G.run.skillPoints, lv: G.run.skillLv.m_missiles || 0 };
+  })();
+
+  /* T65 体力：重击/闪避消耗、0.2s 跳恢复、天赋加上限 */
+  R.t65 = {};
+  await (async function () {
+    d.start('warrior', 9064); d.tick(20);
+    G.enemies = []; G.curWave = null; G.waveQueue = []; G.waveIdx = -1;
+    var p = G.player;
+    DSC.recalc(G.run);
+    p.st = 100; p.atkCd = 0; p.atkT = 0; p.charge = 9; p.charging = false;
+    G.basicAttack();
+    var heavySt = p.st;
+    p.atkCd = 0; p.atkT = 0; p.charge = 0; p.charging = false;
+    G.basicAttack();
+    var lightSt = p.st;
+    // 体力不足：强行重击应按轻击结算并给提示
+    p.st = 0; p.atkCd = 0; p.atkT = 0; p.charge = 9; p.charging = false;
+    G.basicAttack();
+    var poorSt = p.st, poorToast = (document.getElementById('toast') || {}).textContent || '';
+    // 闪避消耗
+    p.st = 10; p.dashCd = 0; G.keys = { d: true };
+    G.tryDash();
+    var dashSt = p.st;
+    p.st = 0; p.dashCd = 0;
+    G.tryDash();
+    var dashBlocked = p.dashT === 0 || p.dashCd === 0; // 未进入冲刺
+    G.keys = {};
+    // 恢复：0 → 10（每秒 10，0.2s 一跳）
+    p.st = 0; d.tick(62);
+    var regen = Math.round(p.st);
+    // 天赋：战士体魄 4 级 → 上限 +200
+    G.run.talentPoints = 10;
+    var node = DSC.TALENT_TREE.warrior.branches[0].nodes[2];
+    for (var i = 0; i < 4; i++) DSC.spendTP(G.run, node);
+    DSC.recalc(G.run); G.state = 'play'; d.tick(2);
+    var maxUp = p.stMax;
+    var caps = { warrior: maxUp };
+    ['ranger', 'mage'].forEach(function (cls) {
+      d.start(cls, 9065); d.tick(10);
+      G.run.talentPoints = 20;
+      var nd = null;
+      DSC.TALENT_TREE[cls].branches.forEach(function (bb) {
+        bb.nodes.forEach(function (nn) { if (nn.stats && nn.stats.staminaMax) nd = nn; });
+      });
+      while (!DSC.spendTP(G.run, nd)) {}
+      DSC.recalc(G.run); d.tick(2);
+      caps[cls] = G.player.stMax;
+    });
+    R.t65 = { caps: caps, heavySt: heavySt, lightSt: lightSt, poorSt: poorSt, poorToast: poorToast, dashSt: dashSt, dashBlocked: !!dashBlocked, regen: regen, maxUp: maxUp };
   })();
 
   /* T62 背水一战结束回血 25% */
@@ -1285,17 +1394,24 @@ ck('T58 精英右上角小窗：显示 2 词缀 + 1 动作，精英死后隐藏'
 ck('T59 开发者作弊：无 CD / 无消耗可施放，再点关闭', R.t59 && R.t59.can && R.t59.cast && R.t59.cd === 0 && R.t59.res === 0 && R.t59.off, R.t59);
 ck('T60 商店装备涨价（铁剑 80 / 赤霄 1680，1.4 倍）', R.t60 && R.t60.sword1 === 80 && R.t60.t4 === 1680, R.t60);
 ck('T61 鹰眼暴击：面板显示 +40% 暴击', R.t61 && R.t61.crit1 - R.t61.crit0 >= 0.25 && R.t61.panel === Math.round(R.t61.crit1 * 100), R.t61);
-ck('T61 破甲斩：目标防御 30 → 19、普攻伤害上升', R.t61 && R.t61.def1 < R.t61.def0 * 0.8 && R.t61.d1 > R.t61.d0 * 3, R.t61);
+ck('T61 破甲斩：目标防御 30 → 20、减伤系数 ×0.73 → ×0.80（百分比减伤模型）', R.t61 && R.t61.def1 < R.t61.def0 * 0.8 && R.t61.m1 > R.t61.m0 * 1.05 && R.t61.m1 < R.t61.m0 * 1.2, R.t61);
 ck('T61 战吼：攻击 +40%', R.t61 && R.t61.atk1 >= R.t61.atk0 * 1.2, R.t61);
 ck('T61 天神下凡：防御 +35% 且免疫减速', R.t61 && R.t61.df1 > R.t61.df0 && R.t61.imm, R.t61);
 ck('T62 背水一战：结束回 25% 最大生命且 buff 消失', R.t62 && R.t62.t0 === 1 && Math.abs(R.t62.healed - R.t62.want) <= 2 && R.t62.left === 0, R.t62);
 ck('T63 三职业蓄力 0.55/0.45/0.75 且蓄力时各有减速', R.t63 && Math.abs(R.t63.warrior.max - 0.55) < 0.02 && Math.abs(R.t63.ranger.max - 0.45) < 0.02 && Math.abs(R.t63.mage.max - 0.75) < 0.02 && R.t63.warrior.slow > 0.4 && R.t63.ranger.slow > 0.2 && R.t63.mage.slow > 0.5, R.t63);
-ck('T63 法师技能点可正常激活（3 点扣 3、点不够时报错）', R.t63 && R.t63.mageUnlock && R.t63.mageUnlock.e1 === null && R.t63.mageUnlock.sp1 === 0 && R.t63.mageUnlock.lv === 1 && !!R.t63.mageUnlock.e2, R.t63 && R.t63.mageUnlock);ck('T56 开发者面板：长按 L 2s、警示页确认、密码错误提示、正确进入并各加 200/200/20000、作弊开关重进重置、可返回游戏', R.t56 && R.t56.lock && R.t56.st === 'pause' && R.t56.warn && R.t56.passHidden && R.t56.passShown && R.t56.bad === '密码错误' && R.t56.dev && R.t56.d.sp === 200 && R.t56.d.tp === 200 && R.t56.d.gold === 20000 && R.t56.cheatOn && R.t56.cheatReset && R.t56.back === 'play' && !R.t56.screen, R.t56);
 ck('T57 金币随层成长：普通 6→18、精英 60→168、Boss 220→700', R.t57 && R.t57.n1 === 6 && R.t57.n7 === 18 && R.t57.el1 === 60 && R.t57.el7 === 168 && R.t57.b1 === 220 && R.t57.b7 === 700, R.t57);
+ck('T64 成长斜率：HP 1.80/1.64、ATK 1.264/1.33、DEF 11.2/12.8、箭速 320→576 且封顶', R.t64 && Math.abs(R.t64.hp2 - 1.8) < 0.01 && Math.abs(R.t64.hp2b - 1.64) < 0.01 && Math.abs(R.t64.at2 - 1.264) < 0.01 && Math.abs(R.t64.at2b - 1.33) < 0.01 && Math.abs(R.t64.def - 11.2) < 0.01 && Math.abs(R.t64.defb - 12.8) < 0.01 && R.t64.a1 === 320 && R.t64.a7 === 576 && R.t64.a9 === 576, R.t64);
+ck('T67 盾击护盾 = 20% 当前生命（Lv5 30%，命中 ≥2；原 bug：10 被当成 10×最大生命）', R.t67 && Math.abs(R.t67.two - R.t67.wantTwo) < 1 && R.t67.single === 0 && Math.abs(R.t67.low - R.t67.wantLow) < 1 && Math.abs(R.t67.bash5 - R.t67.wantBash5) < 1, R.t67);
+ck('T67 冰霜新星护盾 = 150% 法强（Lv5 250%）', R.t67 && Math.abs(R.t67.nova1 - R.t67.wantNova1) < 1 && Math.abs(R.t67.nova5 - R.t67.wantNova5) < 1, R.t67);
+ck('T66 防御百分比减伤：0 防 ×1、80 防 ×0.5、160 防 ×0.333、50% 穿透 ×0.667、破甲 −50% ×0.667', R.t66 && Math.abs(R.t66.d0 - 1) < 0.01 && Math.abs(R.t66.dHalf - 0.5) < 0.01 && Math.abs(R.t66.dThird - 0.333) < 0.01 && Math.abs(R.t66.pen - 0.667) < 0.01 && Math.abs(R.t66.cut - 0.667) < 0.01, R.t66);
 ck('T52 战术手册：L4 价 400 可买 2 次、L7 不限', R.t52 && R.t52.price4 === 400 && R.t52.left4 === 2 && R.t52.left4b === 0 && R.t52.price7 === 550 && R.t52.unlimited7, R.t52);
 ck('T53 满蓄重击 = 2 倍轻击、后摇多 0.15s', R.t53 && R.t53.heavy >= R.t53.light * 1.8 && Math.abs((R.t53.cdHeavy - R.t53.cdLight) - 0.15) < 0.06, R.t53);
-ck('T41 技能等级让半径 / 数量 / 持续成长', R.t41 && R.t41.rainR[1] > R.t41.rainR[0] && R.t41.rainCount[1] > R.t41.rainCount[0] && R.t41.stopDur[1] > R.t41.stopDur[0], R.t41);
-ck('T41 燃烧 DOT 伤害随等级提升', R.t41 && R.t41.burnDps[1] > R.t41.burnDps[0] * 1.4, R.t41);
+ck('T65 重击消耗体力（战士 35）、体力不足只能轻击', R.t65 && R.t65.heavySt === 65 && R.t65.lightSt === 65 && R.t65.poorSt === 0 && R.t65.poorToast.indexOf('体力不足') >= 0, R.t66);
+ck('T65 闪避消耗体力（战士 10）且体力不足不能闪', R.t65 && R.t65.dashSt === 0 && R.t65.dashBlocked, R.t66);
+ck('T65 体力每秒回复 10 且 0.2s 一跳', R.t65 && R.t65.regen >= 8 && R.t65.regen <= 11, R.t66);
+ck('T65 天赋体魄提高体力上限至 200（战士满级）', R.t65 && R.t65.maxUp === 200, R.t66);ck('T41 技能等级让半径 / 数量 / 持续成长', R.t41 && R.t41.rainR[1] > R.t41.rainR[0] && R.t41.rainCount[1] > R.t41.rainCount[0] && R.t41.stopDur[1] > R.t41.stopDur[0], R.t41);
+
+ck('T65 三职业体魄满级上限 200 / 180 / 160', R.t65 && R.t65.caps && R.t65.caps.warrior === 200 && R.t65.caps.ranger === 180 && R.t65.caps.mage === 160, R.t65 && R.t65.caps);ck('T41 燃烧 DOT 伤害随等级提升', R.t41 && R.t41.burnDps[1] > R.t41.burnDps[0] * 1.4, R.t41);
 ck('T41 伤害加成作用于技能（大招 +50% 不再只吃普攻）', R.t41 && Math.abs(R.t41.dmgPctRatio - 1.5) < 0.02, R.t41);
 ck('T26 自爆虫贴近后 0.6s 自爆并造成高伤', R.t26 && R.t26.fuse >= 0 && R.t26.fuse < 30 && R.t26.dead > R.t26.fuse && (R.t26.dead - R.t26.fuse) >= 30 && (R.t26.dead - R.t26.fuse) <= 42 && R.t26.expl && R.t26.lost >= 40, R.t26);
 ck('T0 标题→选职业→开局', R.t0 && R.t0.selShown && R.t0.state === 'play' && R.t0.cls === 'mage', R.t0);

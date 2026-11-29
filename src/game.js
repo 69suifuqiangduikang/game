@@ -22,6 +22,34 @@
   /* 重击蓄力参数：达到 heavy 阈值后开始蓄力，蓄满 max 秒时范围/伤害最高 */
   var CHARGE = { heavy: 0.45, max: 1.35, radMin: 42, radMax: 84, coefMin: 1.05, coefMax: 1.50 };
   G.CHARGE = CHARGE;
+
+  /* v0.4 深渊成长
+     以 v0.3 为基准，只放大"每层斜率增量"：
+       HP  300 × 1.32^(L-1) → 增量 0.32 ×2.8（Boss ×3）
+       ATK  26 × 1.22^(L-1) → 增量 0.22 ×1.2（Boss ×1.5）
+       DEF   8 × (L-1)      → 斜率 ×2.5（Boss ×3）
+     想整体回调时只改这一张表即可。 */
+  var GROW = { hp: 2.5, bossHp: 2.0, atk: 1.2, bossAtk: 1.5, def: 1.4, bossDef: 1.6 };
+  var MON_BASE = { hp: 1.32, atk: 1.22, def: 8 };
+  G.GROW = GROW;
+  G.MON_BASE = MON_BASE;
+  G.enemyHpRate = function (L, isBoss) {
+    var k = isBoss ? GROW.bossHp : GROW.hp;
+    return Math.pow(1 + (MON_BASE.hp - 1) * k, L - 1);
+  };
+  G.enemyAtkRate = function (L, isBoss) {
+    var k = isBoss ? GROW.bossAtk : GROW.atk;
+    return Math.pow(1 + (MON_BASE.atk - 1) * k, L - 1);
+  };
+  G.enemyDefSlope = function (isBoss) {
+    return MON_BASE.def * (isBoss ? GROW.bossDef : GROW.def);
+  };
+  /* 骷髅弓手箭速：L1 1.0× → L7 1.8× 线性插值，之后封顶 */
+  G.arrowMul = function () {
+    var L = (G.run && G.run.layer) || 1;
+    return 1 + 0.8 * Math.min(1, Math.max(0, (L - 1) / 6));
+  };
+  G.arrowSpeed = function () { return 320 * G.arrowMul(); };
   /* v0.3：蓄力改为职业属性（chargeMax/chargeSlow/recovery），满蓄伤害 ×2.0 */
   G.chargeCfg = function () {
     var c = D.CLASSES[(G.run && G.run.cls) || 'warrior'] || D.CLASSES.warrior;
@@ -139,6 +167,7 @@
     var st = run.stats;
     return {
       x: 0, y: 0, r: 16, hp: run.hp, res: 0, hpMax: st.hpMax,
+      st: 100 + (st.staminaMax || 0), stMax: 100 + (st.staminaMax || 0), stAcc: 0,
       aim: -Math.PI / 2, faceLeft: false, moving: false, walkPhase: 0,
       atkT: 0, atkDur: 0.3, atkCd: 0, charge: 0, charging: false,
       invuln: 0, dashT: 0, dashCd: 0, dashDir: 0, dashPower: 0,
@@ -179,7 +208,7 @@
     mult = mult || 1;
     var pen = Math.min(0.9, st.basicPen || 0);
     var raw = st.atk * (1 + (st.basicBonus || 0));
-    var dmg = Math.max(1, raw - G.effDef(e) * (1 - pen));
+    var dmg = raw * G.defMul(e, pen);
     dmg *= (1 + (st.dmgPct || 0)) * mult;
     if (G.run.flags.lowhp20 && e && e.hp / e.max < 0.35) dmg *= 1.2;
     var crit = Math.random() < (st.crit + (st.focusstack ? Math.min(10, G.player.focus || 0) * st.focusstack : 0));
@@ -198,7 +227,7 @@
     var atk = isMagic ? st.ap : st.atk;
     var dmg;
     if (opts.fixed != null) dmg = opts.fixed;
-    else dmg = Math.max(1, atk * power * (1 + (st.skillDmgPct || 0)) * (1 + (st.dmgPct || 0)) - G.effDef(e) * (1 - (st.spellPen || 0)));
+    else dmg = atk * power * (1 + (st.skillDmgPct || 0)) * (1 + (st.dmgPct || 0)) * G.defMul(e, st.spellPen);
     if (G.run.flags.overflow && G.player.res >= st.resMax * 0.95) dmg *= (1 + G.run.flags.overflow);
     if (e.frostStacks) dmg *= (1 + 0.05 * e.frostStacks);
     var crit = Math.random() < st.crit;
@@ -413,7 +442,7 @@
     G.enemiesInRadius(x, y, r).forEach(function (e) {
       if (e.dead || e === exclude) return;
       var ratio = st.miniblastDmg || 0.2;
-      var d = Math.max(1, base * ratio - G.effDef(e) * (1 - (st.basicPen || 0)));
+      var d = base * ratio * G.defMul(e, st.basicPen);
       var crit = Math.random() < st.crit;
       if (crit) d *= st.critDmg;
       G.hitEnemy(e, d, { crit: crit, basic: true });
@@ -526,6 +555,17 @@
     var d = e.def || 0;
     if (e.defCutT > 0) d *= (1 + (e.defCut || 0));
     return Math.max(0, d);
+  };
+
+  /* 防御 = 百分比减伤：减伤率 = 防 / (防 + 80)
+     穿透先把防御打折，再进公式；不再用「攻击 − 防御」的减法模型，
+     所以防御再高也只会逼近但不等于 0 伤害。 */
+  G.DEF_K = 80;
+  G.defMul = function (e, pen) {
+    var p = pen > 0 ? Math.min(0.9, pen) : 0;
+    var d = G.effDef(e) * (1 - p);
+    if (!(d > 0)) d = 0;
+    return G.DEF_K / (G.DEF_K + d);
   };
 
   G.isSlowImmune = function () {
@@ -776,9 +816,9 @@
     var wd = mon.windup || 0.6;
     if (mon.id === 'skeleton') wd = Math.max(0.3, 0.6 - 0.03 * (L - 1));
     if (mon.id === 'bat') wd = Math.max(0.22, 0.35 - 0.01 * (L - 1));
-    var baseHP = 300 * Math.pow(1.32, L - 1) * (1 + 0.05 * s);
-    var baseAtk = 26 * Math.pow(1.22, L - 1) * (1 + 0.03 * s) * (D.ENEMY_ATK_MUL || 1);
-    var baseDef = 8 * (L - 1) + 1 * s;
+    var baseHP = 300 * G.enemyHpRate(L, false) * (1 + 0.05 * s);
+    var baseAtk = 26 * G.enemyAtkRate(L, false) * (1 + 0.03 * s) * (D.ENEMY_ATK_MUL || 1);
+    var baseDef = G.enemyDefSlope(false) * (L - 1) + 1 * s;
     var hp = baseHP * mon.hp * (elite ? 2.5 : 1) * (1 + run.curses.enemyBuff);
     var atk = baseAtk * mon.atk * (elite ? 1.4 : 1);
     var def = baseDef * mon.def * (elite ? 1.5 : 1);
@@ -831,9 +871,9 @@
     for (var bi = 0; bi < D.BOSSES.length; bi++) if (D.BOSSES[bi].final) finalProto = D.BOSSES[bi];
     var proto = (run.layer >= 7 && finalProto) ? finalProto : D.BOSSES[(run.layer - 1) % D.BOSSES.length];
     var L = run.layer, s = run.stage;
-    var baseHP = 300 * Math.pow(1.32, L - 1) * (1 + 0.05 * s);
-    var baseAtk = 26 * Math.pow(1.22, L - 1) * (1 + 0.03 * s) * (D.ENEMY_ATK_MUL || 1);
-    var baseDef = 8 * (L - 1) + 1 * s;
+    var baseHP = 300 * G.enemyHpRate(L, true) * (1 + 0.05 * s);
+    var baseAtk = 26 * G.enemyAtkRate(L, true) * (1 + 0.03 * s) * (D.ENEMY_ATK_MUL || 1);
+    var baseDef = G.enemyDefSlope(true) * (L - 1) + 1 * s;
     var e = {
       kind: 'boss', mon: { name: proto.name, r: 26, color: '#6e4a5a' }, boss: true, name: proto.name,
       x: G.room.arena.x, y: G.room.arena.y - G.room.arena.r * 0.35, r: 26,
@@ -1044,6 +1084,11 @@
     updateSpawns(dt);
 
 
+    // 体力：上限 100 + 天赋，0.2s 一跳、每秒回复 10
+    var _stMax = 100 + ((G.run.stats && G.run.stats.staminaMax) || 0);
+    if (p.stMax !== _stMax) { p.stMax = _stMax; if (p.st > p.stMax) p.st = p.stMax; }
+    p.stAcc = (p.stAcc || 0) + dt;
+    while (p.stAcc >= 0.2) { p.stAcc -= 0.2; p.st = Math.min(p.stMax, (p.st || 0) + 2); }
     if (G.player.slowT > 0) G.player.slowT -= dt;
     if (p.drT > 0) p.drT -= dt;
     if (p.nextHitT > 0) p.nextHitT -= dt;
@@ -1063,6 +1108,9 @@
     var c = D.CLASSES[G.run.cls];
     var cfg = G.chargeCfg();
     var heavy = p.charge >= cfg.max * 0.5;
+    var heavyCost = c.heavyCost || 30;
+    if (heavy && (p.st || 0) < heavyCost) { heavy = false; if (G.toast) G.toast('体力不足 · 无法重击'); }
+    if (heavy) p.st = Math.max(0, (p.st || 0) - heavyCost);
     var chT = Math.max(0, Math.min(1, p.charge / cfg.max));
     var chMul = 1 + chT;                       // 满蓄 2.0×
     p.atkT = c.basicCd * (1 - Math.min(0.5, st.atkSpdPct || 0)) * 0.55 * (heavy ? 1.35 : 1);
@@ -1280,7 +1328,7 @@
               var skillShot = !!(s.skill || !s.basic);
               var pen2 = skillShot ? (stt.spellPen || 0) : (stt.basicPen || 0);
               // 普攻箭也要吃「普攻加成」与伤害增益（猎杀时刻等 buff）
-              var rawShot = Math.max(1, s.dmg * (skillShot ? 1 : (1 + (stt.basicBonus || 0))) - G.effDef(e) * (1 - pen2));
+              var rawShot = s.dmg * (skillShot ? 1 : (1 + (stt.basicBonus || 0))) * G.defMul(e, pen2);
               var dmg = rawShot * (1 + (stt.dmgPct || 0));
               if (skillShot) dmg *= (1 + (stt.skillDmgPct || 0));
               if (!skillShot && G.run.flags.lowhp20 && e.hp / e.max < 0.35) dmg *= 1.2;
@@ -1434,13 +1482,23 @@
         f.tickT = (f.tickT || 0) + dt;
         if (f.t >= (f.delay || 0) && f.tickT >= 0.25) {
           f.tickT = 0;
-          G.enemies.forEach(function (e) {
-            if (e.dead) return;
-            if (pointSeg(e.x, e.y, f.x, f.y, f.x + Math.cos(f.aim) * f.len, f.y + Math.sin(f.aim) * f.len) < e.r + (f.width || 10) / 2) {
-              G.skillDamage(e, f.power, { resTick: true });
-              G.fxBurst(e.x, e.y, 3, '#dff1ff', 80);
+          if (f.enemyBeam) {
+            // Boss 激光：按 0.25s 一跳打玩家，避免逐帧小数值被防御段吞掉
+            var bp = G.player;
+            var bd = pointSeg(bp.x, bp.y, f.x, f.y, f.x + Math.cos(f.aim) * f.len, f.y + Math.sin(f.aim) * f.len);
+            if (bp.hp > 0 && bd < bp.r + (f.width || 16) / 2) {
+              G.damagePlayer((f.dps || 0) * 0.25, f.src || null, '激光');
+              G.fxBurst(bp.x, bp.y, 3, '#ff9a5c', 120);
             }
-          });
+          } else {
+            G.enemies.forEach(function (e) {
+              if (e.dead) return;
+              if (pointSeg(e.x, e.y, f.x, f.y, f.x + Math.cos(f.aim) * f.len, f.y + Math.sin(f.aim) * f.len) < e.r + (f.width || 10) / 2) {
+                G.skillDamage(e, f.power, { resTick: true });
+                G.fxBurst(e.x, e.y, 3, '#dff1ff', 80);
+              }
+            });
+          }
         }
         if (f.t >= f.dur + (f.delay || 0)) G.effects.splice(i, 1);
       } else if (f.type === 'zone') {
@@ -1712,9 +1770,10 @@
       e.aimA = Math.atan2(dy, dx); e.aimT = Math.min(1, e.windup / (e.mon.windup || 0.9));
       if (e.windup >= (e.mon.windup || 0.9)) {
         e.windup = 0; e.cd = e.mon.cd || 2;
+        var aspd = G.arrowSpeed();
         G.shots.push({
           x: e.x, y: e.y, vx: dx / d, vy: dy / d, a: Math.atan2(dy, dx),
-          dmg: e.atk, life: 420 / 320, speed: 320, enemy: true, kind: 'enemy_arrow', hit: {}, pierce: 0
+          dmg: e.atk, life: 420 / aspd, speed: aspd, enemy: true, kind: 'enemy_arrow', hit: {}, pierce: 0
         });
         e.aimT = 0;
       }
@@ -1798,7 +1857,7 @@
     }
     if (e.chargeT > 0) {
       e.chargeT -= dt;
-      e.x += e.cvx * 620 * dt; e.y += e.cvy * 620 * dt;
+      e.x += e.cvx * (e.chargeSpd || 620) * dt; e.y += e.cvy * (e.chargeSpd || 620) * dt;
       if (d < e.r + p.r + 8 && !e.hitCharge) { e.hitCharge = true; G.damagePlayer(e.atk + 6, e); }
       e.x = clamp(e.x, 34 + e.r, G.room.w * T - 34 - e.r);
       e.y = clamp(e.y, 34 + e.r, G.room.h * T - 34 - e.r);
@@ -1811,16 +1870,22 @@
       e.p3moves = can.slice();
     }
     var tw = (G.run.layer === 2 ? 0.85 : 1);
+    /* v0.4：Boss 出手节奏随层加快；L7 约为 L1 的 0.55 倍间隔 */
+    var tempo = Math.max(0.55, 0.82 - 0.05 * (G.run.layer - 1));
     e.cds = e.cds || {};
     for (var mk in e.cds) { if (e.cds[mk] > 0) e.cds[mk] -= dt; }
-    function mv(name, cdv) { if ((e.cds[name] || 0) > 0) return false; e.cds[name] = cdv; return true; }
+    function mv(name, cdv) { if ((e.cds[name] || 0) > 0) return false; e.cds[name] = cdv * tempo; return true; }
     if (can.indexOf('slam') >= 0 && d < 160 && mv('slam', 2.6)) {
       e.tele = 0.75 * tw; e.teleType = 'slam'; e.teleR = 130;
       return;
     }
-    if (can.indexOf('charge') >= 0 && d > 160 && d < 520 && mv('charge', 5.4)) {
-      e.tele = 0.5 * tw; e.teleType = 'charge';
-      e.cvx = (p.x - e.x) / d; e.cvy = (p.y - e.y) / d;
+    if (can.indexOf('charge') >= 0 && d > 120 && d < 700 && mv('charge', 3.0)) {
+      /* 冲锋：方向带随机抖动、速度/时长每次不同，落点不再贴脸 */
+      var cAng = Math.atan2(p.y - e.y, p.x - e.x) + (G.run.rng() - 0.5) * 0.7;
+      e.tele = 0.5 * tw * (0.85 + G.run.rng() * 0.3); e.teleType = 'charge';
+      e.cvx = Math.cos(cAng); e.cvy = Math.sin(cAng);
+      e.chargeSpd = 620 * (0.9 + G.run.rng() * 0.3);
+      e.chargeDur = 0.32 + G.run.rng() * 0.3;
       return;
     }
     if (can.indexOf('summon') >= 0 && !e.summonDone && pct < 0.5) {
@@ -1850,7 +1915,7 @@
       G.shake(10);
       if (dd < e.teleR + p.r) G.damagePlayer(e.atk + 8, e);
     } else if (e.teleType === 'charge') {
-      e.chargeT = 0.42; e.hitCharge = false;
+      e.chargeT = e.chargeDur || 0.42; e.hitCharge = false;
     }
     e.teleType = null;
   };
@@ -1870,7 +1935,18 @@
   };
   function resolveBossCast(e, name) {
     if (name === 'summon') {
-      for (var i = 0; i < 3; i++) { var m = G.spawnMonster(G.run.layer > 2 ? 'skeleton' : 'slime', false); m.x = e.x + rnd(-70, 70); m.y = e.y + rnd(-70, 70); }
+      /* v0.4：召唤池随层扩展——不再只有史莱姆 */
+      var L = G.run.layer;
+      var pool = ['slime', 'slime2'];
+      if (L >= 2) pool.push('bat');
+      if (L >= 3) pool.push('skeleton');
+      if (L >= 4) pool.push('gargoyle', 'burster');
+      var n = 3 + (L >= 5 ? 1 : 0);
+      for (var i = 0; i < n; i++) {
+        var t = pool[Math.floor(G.run.rng() * pool.length)];
+        var m = G.spawnMonster(t, false);
+        m.x = e.x + rnd(-70, 70); m.y = e.y + rnd(-70, 70);
+      }
       G.toast('『' + e.name + '』召唤了仆从');
     } else if (name === 'rain') { bossRain(e); }
     else if (name === 'laser') { bossLaser(e); }
@@ -1937,7 +2013,7 @@
   }
   function bossLaser(e) {
     var p = G.player;
-    G.effects.push({ type: 'beam', x: e.x, y: e.y, aim: Math.atan2(p.y - e.y, p.x - e.x), len: 640, dur: 1.2, dps: e.atk * 1.8, t: 0, enemyBeam: true });
+    G.effects.push({ type: 'beam', x: e.x, y: e.y, aim: Math.atan2(p.y - e.y, p.x - e.x), len: 640, width: 16, dur: 1.2, dps: e.atk * 1.8, t: 0, enemyBeam: true, src: e });
   }
 
   /* ---------------- 刷怪 ---------------- */
@@ -2341,7 +2417,11 @@
   G.releaseSlot = function (slot) { G.releaseCast(slot); };
   G.tryDash = function () {
     var p = G.player;
+    var _c = D.CLASSES[G.run.cls] || {};
+    var _dashCost = _c.dashCost || 15;
     if (G.state !== 'play' || p.dashCd > 0) return;
+    if ((p.st || 0) < _dashCost) { if (G.toast) G.toast('体力不足 · 无法闪避'); return; }
+    p.st = Math.max(0, (p.st || 0) - _dashCost);
     var mx = (G.keys.d ? 1 : 0) - (G.keys.a ? 1 : 0);
     var my = (G.keys.s ? 1 : 0) - (G.keys.w ? 1 : 0);
     p.dashDir = (mx || my) ? Math.atan2(my, mx) : p.aim;

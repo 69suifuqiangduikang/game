@@ -121,6 +121,12 @@ body.boss-on #toast { top: 16px; bottom: auto; }
 .hud-bottom { position: absolute; bottom: 18px; left: 18px; right: 18px; display: flex; justify-content: space-between; align-items: flex-end; }
 .slots-wrap { display: flex; flex-direction: column; gap: 7px; }
 .slots { display: flex; gap: 10px; }
+.stam { display:flex; align-items:center; gap:8px; margin:0 0 4px; opacity:.96; }
+.stam .rage-lab { color:#f4c04a; }
+.stam .rage-track { background: rgba(0,0,0,.55); border-color: rgba(244,192,74,.25); }
+.stam .rage-track i { background: linear-gradient(90deg, #d99b23, #ffd964); transition: width .2s linear; }
+.stam .rage-num { color:#ffe6a3; }
+.stam.low .rage-num { color:#ff8f6b; }
 .rage { display: flex; align-items: center; gap: 8px; width: 254px; }
 .rage-lab { font-size: 11px; letter-spacing: 1px; color: #9fc3ff; min-width: 26px; }
 .rage-track { flex: 1; height: 9px; border-radius: 5px; background: rgba(5,9,14,0.76); border: 1px solid rgba(255,255,255,0.16); overflow: hidden; }

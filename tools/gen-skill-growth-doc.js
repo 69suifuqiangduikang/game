@@ -84,6 +84,9 @@ function cell(sk, lv) {
   if (sk.windup) t.push('立正 ' + sk.windup + 's');
   if (sk.castSlow) t.push('吟唱移速 −' + Math.round(sk.castSlow * 100) + '%');
   if (sk.selfJump) t.push('无目标反噬 ' + Math.round(sk.selfJump * 100) + '%');
+  // 条件护盾：盾击按当前生命、冰霜新星按法强，各自有独立成长
+  if (sk.shieldIfCur) t.push('护盾 ' + Math.round((sk.shieldIfCur + 0.025 * g) * 100) + '%当前生命（≥' + sk.shieldIf + ' 目标）');
+  if (sk.shieldAp) t.push('护盾 ' + P(sk.shieldAp + 0.25 * g) + '法强（≥' + sk.shieldIf + ' 目标）');
   return t.join(' · ');
 }
 
@@ -97,6 +100,7 @@ function growthAxes(sk) {
   if (sk.dur) ax.push('持续');
   if (sk.count && sk.count > 1) ax.push('数量');
   if (sk.stun || sk.freeze || sk.root || sk.slowDur || sk.bossDur || sk.invuln || sk.dist) ax.push('时长/位移');
+  if (sk.shieldIfCur || sk.shieldAp) ax.push('护盾');
   return ax.join(' · ');
 }
 
@@ -292,7 +296,7 @@ L('');
 L('**同时修复了一个相关 bug**：`G.skillDamage` 原本只乘 `(1 + skillDmgPct)`，不含 `dmgPct`，所以"伤害 +50%"这类 buff 对技能零效果。现在公式是：');
 L('');
 L('```js');
-L("dmg = max(1, atk * power * (1 + skillDmgPct) * (1 + dmgPct) - def * (1 - spellPen));");
+L("dmg = atk * power * (1 + skillDmgPct) * (1 + dmgPct) * 80 / (80 + def * (1 - spellPen));");
 L('```');
 L('');
 L('### 5.5 冰锥（`m_ice`）');

@@ -4,6 +4,17 @@
 (function () {
   var D = (window.DSC = window.DSC || {});
 
+  /* 命中 N 个目标时的额外护盾（成长系数已在 D.skillAt 里按等级算好）：
+     shieldIfCur   → 当前生命的百分比（盾击 20% → 30%）
+     shieldAp      → 法强的百分比（冰霜新星 150% → 250%）
+     shieldIfVal>1 → 绝对点数；≤1 → 最大生命百分比 */
+  function shieldIfAmt(s, st, p) {
+    if (s.shieldIfCur) return (p ? p.hp : st.hpMax) * s.shieldIfCur;
+    if (s.shieldAp) return (st.ap || 0) * s.shieldAp;
+    var v = (s.shieldIfVal == null) ? 0.15 : s.shieldIfVal;
+    return v > 1 ? v : st.hpMax * v;
+  }
+
   function aimPoint(G, p, maxDist, aim) {
     var mw = G.mouseWorld;
     var x = mw ? mw.x : p.x + Math.cos(aim) * 220;
@@ -113,7 +124,7 @@
           if (s.slow) G.status(e, 'slow', s.slowDur || 3, s.slow);
         });
         if (s.shieldIf && list.length >= s.shieldIf) {
-          G.shield(G.stats().hpMax * (s.shieldIfVal || 0.15), 6);
+          G.shield(shieldIfAmt(s, G.stats(), p), 6);
           G.text(p.x, p.y - 46, '护盾', '#7fd0ff', 13);
         }
         G.fxSlash(p.x, p.y, 0, s.radius, 360, s.slow ? '#bfe6ff' : '#ffe6a8');
@@ -145,7 +156,7 @@
           if (s.stun) G.status(e, 'stun', s.stun);
           if (s.debuff) { e.defCut = s.debuff.defPct; e.defCutT = s.debuff.dur; }
         });
-        if (s.shieldIf && list2.length >= s.shieldIf) G.shield(G.stats().hpMax * (s.shieldIfVal || 0.15), 6);
+        if (s.shieldIf && list2.length >= s.shieldIf) G.shield(shieldIfAmt(s, G.stats(), p), 6);
         // 扇形刀光：按技能区分配色与表现，不再四个技能共用一套
         var ax = Math.cos(aim), ay = Math.sin(aim);
         var arcs = {

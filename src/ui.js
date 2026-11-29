@@ -476,6 +476,7 @@
       '<div class="bs-row"><span>法强</span><b>' + num(st.ap) + '</b></div>' +
       '<div class="bs-row"><span>防御</span><b>' + num(st.def) + '</b></div>' +
       '<div class="bs-row"><span>生命</span><b>' + num(st.hpMax) + '</b></div>' +
+      '<div class="bs-row"><span>体力</span><b>' + Math.round(100 + (st.staminaMax || 0)) + '</b></div>' +
       '<div class="bs-row"><span>暴击</span><b>' + Math.round(st.crit * 100) + '%</b></div>' +
       '<div class="bs-row"><span>攻速</span><b>+' + Math.round((st.atkSpdPct || 0) * 100) + '%</b></div>' +
       '<p class="bs-hint">点击节点 +1 级；Shift+点击一次加满。<br>大天赋需本叉 6 点，交叉需相邻两叉各 6 点。</p>';
@@ -491,6 +492,7 @@
         if (err && guard === 1) D.UI.toast(err);
         renderBuild();
         if ($('map-tp')) $('map-tp').textContent = run.talentPoints || 0;
+        if (D.game && D.game.player) D.game.player.stMax = 100 + (run.stats.staminaMax || 0);
       };
     });
   }
@@ -508,6 +510,9 @@
     if (sk.radius) bits.push('半径 +' + (6 * g) + '%');
     if (sk.dur) bits.push('持续 +' + (5 * g) + '%');
     if (sk.count && sk.count > 1) bits.push('数量 +' + Math.floor(g / 2));
+    if (sk.shieldIfCur) bits.push('护盾 ' + Math.round((sk.shieldIfCur + 0.025 * g) * 100) + '% 当前生命');
+    if (sk.shieldAp) bits.push('护盾 ' + Math.round((sk.shieldAp + 0.25 * g) * 100) + '% 法强');
+    if (sk.type === 'shield' && sk.shield) bits.push('护盾 ' + Math.round(sk.shield * (1 + gp * g / 100) * 100) + '% 最大生命');
     return bits.join(' · ');
   }
   var skSel = null, skGrp = 'all', skQ = '', skWired = false;
@@ -1091,6 +1096,14 @@
       rageEl.classList.toggle('low', resPct < 0.18);
       rageEl.classList.toggle('ready', ultReady);
     }
+    var stMax = p.stMax || 100;
+    var stPct = Math.max(0, Math.min(1, (p.st || 0) / stMax));
+    if ($('stam-fill')) {
+      $('stam-fill').style.width = (stPct * 100) + '%';
+      $('stam-num').textContent = Math.ceil(p.st || 0) + ' / ' + Math.round(stMax);
+      var stamEl = $('stam');
+      if (stamEl) stamEl.classList.toggle('low', stPct < 0.2);
+    }
     var need = run.expNeed || D.expNeed(run.level);
     $('exp-fill').style.width = Math.max(0, Math.min(1, run.exp / need)) * 100 + '%';
     $('lv-text').textContent = 'Lv.' + run.level;
@@ -1471,6 +1484,7 @@
       if (G.run.gold < 300) { D.UI.toast('金币不足（需 300）'); return; }
       G.run.gold -= 300;
       var n = D.respecTP(G.run);
+      if (D.game && D.game.player) D.game.player.stMax = 100 + (G.run.stats.staminaMax || 0);
       renderBuild();
       D.UI.toast('洗点完成，返还 ' + n + ' 天赋点');
     };

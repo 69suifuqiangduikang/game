@@ -11,6 +11,7 @@
       hp: 650, atk: 30, ap: 0, def: 8, spd: 205, crit: 0.05, critDmg: 1.5,
       coef: 1.0, res: '怒气', resMax: 100, resRegen: 5, resPerHit: 8,
       basic: 'arc', basicRange: 88, basicArc: 104, basicCd: 0.9,
+      stamina: 100, heavyCost: 35, dashCost: 10,
       chargeMax: 0.55, chargeSlow: 0.50, recovery: 0.15, heavyRange: 106, heavyArc: 120, heavyKnock: 120
     },
     ranger: {
@@ -19,6 +20,7 @@
       hp: 520, atk: 28, ap: 0, def: 5, spd: 220, crit: 0.12, critDmg: 1.5,
       coef: 1.35, res: '专注', resMax: 100, resRegen: 5, resPerHit: 10,
       basic: 'shot', basicRange: 455, basicArc: 0, basicCd: 0.7,
+      stamina: 100, heavyCost: 30, dashCost: 15,
       chargeMax: 0.45, chargeSlow: 0.35, recovery: 0.10
     },
     mage: {
@@ -27,6 +29,7 @@
       hp: 460, atk: 22, ap: 26, def: 4, spd: 160, crit: 0.05, critDmg: 1.5,
       coef: 1.0, res: '法力', resMax: 120, resRegen: 6, resPerHit: 5,
       basic: 'bolt', basicRange: 330, basicArc: 0, basicCd: 1.0,
+      stamina: 100, heavyCost: 15, dashCost: 25,
       chargeMax: 0.75, chargeSlow: 0.60, recovery: 0.10
     }
   };
@@ -56,13 +59,16 @@
     ['stun', 'freeze', 'root', 'slowDur', 'bossDur', 'invuln', 'dist'].forEach(function (k) {
       if (s[k]) s[k] = +(s[k] * (1 + 0.05 * g)).toFixed(2);
     });
+    // 条件护盾走独立成长：盾击 +2.5% 当前生命/级，冰霜新星 +25% 法强/级
+    if (s.shieldIfCur) s.shieldIfCur = +(s.shieldIfCur + 0.025 * g).toFixed(3);
+    if (s.shieldAp) s.shieldAp = +(s.shieldAp + 0.25 * g).toFixed(2);
     return s;
   };
 
   D.SKILLS = [
     /* ===== 战士 · 小技能 ===== */
     S({ id: 'w_whirl', cls: 'warrior', slot: 'small', mode: 'self', name: '旋风斩', cost: 20, cd: 8, type: 'nova', power: 2.8, radius: 120, knock: 90, desc: '以自身为圆心 120px 全向 280% 伤害并击退；每命中 1 个敌人回 8 怒气。' }),
-    S({ id: 'w_bash', cls: 'warrior', slot: 'small', mode: 'cone', name: '盾击', cost: 15, cd: 7, type: 'arc', power: 3.2, range: 130, arc: 100, stun: 0.6, shieldIf: 2, shieldIfVal: 10, desc: '前方 100°/130px 320% 伤害，眩晕 0.6s；命中 ≥2 个时额外获得 10 护盾。' }),
+    S({ id: 'w_bash', cls: 'warrior', slot: 'small', mode: 'cone', name: '盾击', cost: 15, cd: 7, type: 'arc', power: 3.2, range: 130, arc: 100, stun: 0.6, shieldIf: 2, shieldIfCur: 0.20, desc: '前方 100°/130px 320% 伤害，眩晕 0.6s；命中 ≥2 个时获得 20% 当前生命的护盾（每级 +2.5%）。' }),
     S({ id: 'w_charge', cls: 'warrior', slot: 'small', mode: 'dir', name: '冲锋', cost: 15, cd: 9, type: 'dash', power: 3.0, dist: 280, knock: 200, dr: 0.3, endR: 70, desc: '朝准心冲锋 280px，沿途 300% 伤害并击退；冲锋中减伤 30%。' }),
     S({ id: 'w_warcry', instant: true, cls: 'warrior', slot: 'small', mode: 'self', name: '战吼', cost: 25, cd: 14, type: 'buff', dur: 6, buff: { atkPct: 0.25, basicSplash: 0.40 }, killExtend: 0.5, killExtendMax: 2, vis: { aura: '#ff9a3c', eyes: '#ffc36a' }, desc: '6s 内攻击 +25%，普攻附带 40% 溅射；击杀延长 0.5s（最多 +2s）。' }),
     S({ id: 'w_break', cls: 'warrior', slot: 'small', mode: 'cone', name: '破甲斩', cost: 18, cd: 8, type: 'arc', power: 3.8, range: 105, arc: 90, debuff: { defPct: -0.35, dur: 5 }, vsCut: 0.20, desc: '前方 90°/105px 380% 伤害，目标防御 −35% 持续 5s；对已破甲目标再 +20%。' }),
@@ -106,7 +112,7 @@
     S({ id: 'm_blink', cls: 'mage', slot: 'small', mode: 'dir', name: '闪现', cost: 20, cd: 9, type: 'blink', dist: 240, invuln: 0.5, landPower: 1.5, landR: 60, desc: '瞬移 240px 并 0.5s 无敌；落地对 60px 内 150% 法强并击退。' }),
     S({ id: 'm_missiles', cls: 'mage', slot: 'small', mode: 'lock', name: '奥术飞弹', cost: 18, cd: 6, type: 'shot', power: 1.6, count: 3, homing: true, speed: 520, range: 380, sameTarget: 0.10, grow: 0.25, vis: 'arcane', desc: '3 发追踪弹，每发 160% 法强（每级 +25%）；同一目标第 2/3 发 +10%。' }),
     S({ id: 'm_chain', cls: 'mage', slot: 'small', mode: 'lock', name: '闪电链', cost: 30, cd: 9, type: 'chain', power: 2.1, count: 3, radius: 200, decay: 0.10, vsSlow: 0.25, grow: 0.45, selfJump: 0.10, desc: '弹射 3 个目标：首跳 210% 法强（每级 +45%），每跳 −10%；没有后续目标时跳向自己，只受该跳 10% 的伤害；对减速/冻结目标 +25%。' }),
-    S({ id: 'm_frostnova', instant: true, cls: 'mage', slot: 'small', mode: 'self', name: '冰霜新星', cost: 35, cd: 14, type: 'nova', power: 2.8, radius: 190, freeze: 1, shieldIf: 3, shieldIfVal: 0.15, desc: '190px 范围 280% 法强并冻结 1s；命中 ≥3 个时获得 15% 护盾。' }),
+    S({ id: 'm_frostnova', instant: true, cls: 'mage', slot: 'small', mode: 'self', name: '冰霜新星', cost: 35, cd: 14, type: 'nova', power: 2.8, radius: 190, freeze: 1, shieldIf: 3, shieldAp: 1.5, desc: '190px 范围 280% 法强并冻结 1s；命中 ≥3 个时获得 150% 法强的护盾（每级 +25%，最高 250%）。' }),
     S({ id: 'm_shield', instant: true, cls: 'mage', slot: 'small', mode: 'self', name: '法力护盾', cost: 25, cd: 15, type: 'shield', shield: 0.25, dur: 6, breakInvuln: 0.5, resOnHit: 3, desc: '获得 25% 最大生命的护盾 6s；破碎时 0.5s 无敌，期间受击回 3 蓝。' }),
     S({ id: 'm_burn', cls: 'mage', slot: 'small', mode: 'lock', name: '燃烧', cost: 30, cd: 10, type: 'dot', power: 4.8, dur: 6, spread: 90, spreadTime: 0.5, desc: '6s 内灼烧合计 480% 法强；目标死亡时向 90px 内扩散（剩余 50%）。' }),
     S({ id: 'm_rift', cls: 'mage', slot: 'small', mode: 'ground', name: '虚空裂隙', cost: 40, cd: 16, type: 'zone', atCursor: true, dur: 2, tick: 0.4, power: 1.2, radius: 110, castRange: 520, pull: 120, burst: 2.0, desc: '2s 内每 0.4s 120% 并牵引；结束时内爆 200%。' }),

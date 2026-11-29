@@ -239,7 +239,8 @@
         clampRoom(G, e);
         for (var k = -1; k <= 1; k++) {
           var aa = Math.atan2(dy, dx) + k * 0.16;
-          G.shots.push({ x: e.x, y: e.y, vx: Math.cos(aa), vy: Math.sin(aa), a: aa, dmg: e.atk * 0.8, life: 420 / 320, speed: 320, enemy: true, kind: 'enemy_arrow', hit: {}, pierce: 0 });
+          var aspd = G.arrowSpeed();
+          G.shots.push({ x: e.x, y: e.y, vx: Math.cos(aa), vy: Math.sin(aa), a: aa, dmg: e.atk * 0.8, life: 420 / aspd, speed: aspd, enemy: true, kind: 'enemy_arrow', hit: {}, pierce: 0 });
         }
         G.fxRing(e.x, e.y, 16, '#c8bfa6');
         tx(G, e, '后跃', '#c8bfa6');
