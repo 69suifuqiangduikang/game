@@ -29,6 +29,8 @@
     </div>
   </div>
 
+  <div id="elite-legend" class="hidden"><div class="el-title">精英 · 词缀与动作</div><div id="el-body"></div></div>
+
   <div id="wave-banner" class="hidden"><b id="wb-title"></b><span id="wb-sub"></span></div>
 
   <div id="boss-bar" class="hidden">
@@ -45,9 +47,10 @@
       </div>
     <div class="buff-bar" id="buff-bar"></div>
     <div class="slots">
-      <div class="slot" id="slot-q"><span class="sk-key">Q</span><span class="sk-name">—</span><b class="sk-cost" id="cost-q"></b><i class="sk-cd"></i></div>
-      <div class="slot" id="slot-e"><span class="sk-key">E</span><span class="sk-name">—</span><b class="sk-cost" id="cost-e"></b><i class="sk-cd"></i></div>
-      <div class="slot ult" id="slot-r"><span class="sk-key">R</span><span class="sk-name">—</span><b class="sk-cost" id="cost-r"></b><i class="sk-cd"></i></div>
+      <div class="slot" id="slot-q"><em class="sk-ico">·</em><span class="sk-key">Q</span><span class="sk-name">—</span><b class="sk-cost" id="cost-q"></b><i class="sk-cd"></i></div>
+      <div class="slot" id="slot-e"><em class="sk-ico">·</em><span class="sk-key">E</span><span class="sk-name">—</span><b class="sk-cost" id="cost-e"></b><i class="sk-cd"></i></div>
+      <div class="slot" id="slot-f"><em class="sk-ico">·</em><span class="sk-key">F</span><span class="sk-name">—</span><b class="sk-cost" id="cost-f"></b><i class="sk-cd"></i></div>
+      <div class="slot ult" id="slot-r"><em class="sk-ico">·</em><span class="sk-key">R</span><span class="sk-name">—</span><b class="sk-cost" id="cost-r"></b><i class="sk-cd"></i></div>
     </div>
     </div>
     <div class="hud-tip">K 技能 · C 属性 · Tab 切目标 · Esc 取消/暂停</div>
@@ -68,6 +71,7 @@
       <button class="btn hidden" id="btn-continue">继续上次下潜</button>
       <button class="btn hidden" id="btn-load">加载下潜记录</button>
       <button class="btn ghost" id="btn-help">操作说明</button>
+      <button class="btn ghost" id="btn-title-dev">开发者</button>
     </div>
     <p class="title-foot">WASD 移动 · 鼠标瞄准 · 左键按住蓄力、松开出招 · Q/E/R 技能 · 空格反向闪避 · Esc 暂停</p>
   </div>
@@ -121,6 +125,33 @@
   </div>
 </div>
 
+<!-- 关卡间隙 -->
+<div id="scr-interlude" class="screen hidden">
+  <div class="panel interlude-panel">
+    <div class="panel-head">
+      <div>
+        <h2 id="il-title">第 1 层 · 第 1 间</h2>
+        <p class="sub" id="il-sub"></p>
+      </div>
+      <div class="head-actions"><span class="pt-pill">● 天赋点 <b id="il-tp">0</b></span><span class="pt-pill">◇ 技能点 <b id="il-sp">0</b></span></div>
+    </div>
+    <div class="map-stats">
+      <span>◈ <b id="il-gold">0</b></span>
+      <span>♥ <b id="il-hp">0 / 0</b></span>
+      <span id="il-lv">Lv.1</span>
+      <span class="mini-group"><i>书</i><span class="mini-row" id="il-books"></span></span>
+    </div>
+    <p class="hint" id="il-last"></p>
+    <div class="doors" id="il-doors"></div>
+    <div class="il-actions">
+      <button class="btn ghost" id="btn-il-build">角色强化</button>
+      <button class="btn" id="btn-il-next">下一间</button>
+      <button class="btn ghost" id="btn-il-home">返回首页</button>
+    </div>
+    <p class="hint">点选门后按「下一间」。数字键 1–3 选门，Enter 进入。</p>
+  </div>
+</div>
+
 <!-- 地图 -->
 <div id="scr-map" class="screen hidden">
   <div class="panel map-panel">
@@ -129,12 +160,14 @@
         <h2 id="map-title">第 1 层</h2>
         <p class="sub" id="map-sub"></p>
       </div>
-      <div class="head-actions"><button class="mini-btn ghost" id="btn-map-skills">技能</button><button class="mini-btn ghost" id="btn-map-help">?</button></div>
+      <div class="head-actions"><button class="mini-btn" id="btn-map-build">角色强化</button><button class="mini-btn ghost" id="btn-map-skills">技能</button><button class="mini-btn ghost" id="btn-map-help">?</button></div>
     </div>
     <div class="map-stats">
       <span>◈ <b id="map-gold">0</b></span>
       <span>♥ <b id="map-hp">0 / 0</b></span>
       <span id="map-lv">Lv.1</span>
+      <span class="pt-pill">● <b id="map-tp">0</b></span>
+      <span class="pt-pill">◇ <b id="map-sp">0</b></span>
       <span class="mini-group"><i>书</i><span class="mini-row" id="map-books"></span></span>
       <span class="mini-group"><i>装</i><span class="mini-row" id="map-equip"></span></span>
     </div>
@@ -143,15 +176,52 @@
   </div>
 </div>
 
+<!-- 角色强化（v0.3 天赋树） -->
+<div id="scr-build" class="screen hidden">
+  <div class="panel wide build-panel">
+    <div class="panel-head">
+      <div>
+        <h2>角色强化</h2>
+        <p class="sub" id="bd-sub"></p>
+      </div>
+      <div class="head-actions">
+        <span class="pt-pill">天赋点 <b id="bd-tp">0</b></span>
+        <span class="pt-pill">技能点 <b id="bd-sp">0</b></span>
+      </div>
+    </div>
+    <div class="build-body">
+      <div class="tree-cols" id="bd-tree"></div>
+      <aside class="build-side" id="bd-side"></aside>
+    </div>
+    <div class="build-foot">
+      <button class="btn ghost" id="btn-build-respec">洗点 · 300 金</button>
+      <button class="btn" id="btn-build-back">返回间隙</button>
+    </div>
+  </div>
+</div>
+
 <!-- 商店 -->
 <div id="scr-skills" class="screen hidden">
   <div class="panel wide skills-panel">
     <div class="panel-head">
-      <div><h2>技能</h2><p class="sub">技能点激活，金币升级，装配到 Q / E / R。</p></div>
+      <div><h2>技能</h2><p class="sub">技能点激活，金币升级，装配到 Q / E / F / R。</p></div>
       <div class="sk-meta"><span class="gold-pill">◈ <b id="sk-gold">0</b></span><span class="pt-pill">技能点 <b id="sk-points">0</b></span></div>
     </div>
     <div class="loadout" id="sk-loadout"></div>
-    <div class="skill-list" id="sk-list"></div>
+    <div class="sk-toolbar">
+      <div class="sk-tabs" id="sk-tabs">
+        <button class="mini-btn on" data-grp="all">全部</button>
+        <button class="mini-btn" data-grp="small">小技能</button>
+        <button class="mini-btn" data-grp="ult">大招</button>
+        <button class="mini-btn" data-grp="equipped">已装配</button>
+        <button class="mini-btn" data-grp="upgradable">可升级</button>
+      </div>
+      <label class="sk-search"><span>⌕</span><input id="sk-search" type="search" placeholder="搜索技能名称或效果" autocomplete="off"></label>
+    </div>
+    <div class="sk-body">
+      <div class="sk-nav" id="sk-list"></div>
+      <div class="sk-detail" id="sk-detail"></div>
+    </div>
     <button class="btn ghost sk-back" id="btn-skills-back">返回</button>
   </div>
 </div>
@@ -168,6 +238,7 @@
     <div class="shop-owned" id="shop-owned"></div>
     <div class="shop-row">
       <button class="shop-potion wide" id="shop-book"></button>
+      <button class="shop-potion wide" id="shop-handbook"></button>
     </div>
     <button class="btn ghost shop-leave" id="btn-shop-leave">离开商店 · 继续下潜</button>
   </div>
@@ -265,19 +336,25 @@
       <div class="sk-meta" id="st-meta"></div>
     </div>
     <div class="st-cols">
-      <div class="st-col">
-        <h3 class="st-h">属性</h3>
+      <section class="st-sec">
+        <h3 class="st-h">属性 <em>悬停查看说明</em></h3>
         <div class="st-grid" id="st-grid"></div>
-      </div>
-      <div class="st-col">
-        <h3 class="st-h">天赋</h3>
-        <div class="st-talents" id="st-talents"></div>
-        <h3 class="st-h">技能书</h3>
-        <div class="st-books" id="st-books"></div>
+      </section>
+      <div class="st-side">
+        <section class="st-sec">
+          <h3 class="st-h">天赋 <em>悬停查看效果</em></h3>
+          <div class="st-talents" id="st-talents"></div>
+        </section>
+        <section class="st-sec">
+          <h3 class="st-h">技能书</h3>
+          <div class="st-books" id="st-books"></div>
+        </section>
       </div>
     </div>
-    <h3 class="st-h">装备</h3>
-    <div class="st-equip" id="st-equip"></div>
+    <section class="st-sec st-sec-equip">
+      <h3 class="st-h">装备</h3>
+      <div class="st-equip" id="st-equip"></div>
+    </section>
     <button class="btn ghost sk-back" id="btn-stats-back">关闭（C / Esc）</button>
   </div>
 </div>
@@ -289,13 +366,15 @@
     <div class="help-grid">
       <div class="help-row"><kbd>W A S D</kbd><span>移动</span></div>
       <div class="help-row"><kbd>鼠标</kbd><span>瞄准方向</span></div>
-      <div class="help-row"><kbd>左键</kbd><span>按住蓄力，松开出招（≥0.45s 为重击）</span></div>
+      <div class="help-row"><kbd>左键</kbd><span>按住蓄力，松开出招；蓄满 2 倍伤害（三职业蓄力时长不同）</span></div>
       <div class="help-row"><kbd>Q / E</kbd><span>两个小技能</span></div>
       <div class="help-row"><kbd>R</kbd><span>大招 · 消耗怒气，冷却结束可再次施放</span></div>
-      <div class="help-row"><kbd>空格</kbd><span>向移动方向的反方向闪避（短暂无敌）</span></div>
+      <div class="help-row"><kbd>空格</kbd><span>向移动方向闪避（短暂无敌）</span></div>
       <div class="help-row"><kbd>C</kbd><span>角色面板（属性 / 天赋 / 技能书 / 装备，战斗中打开会暂停）</span></div>
       <div class="help-row"><kbd>K</kbd><span>技能面板（用技能点激活、金币升级、装配 Q/E/R）</span></div>
       <div class="help-row"><kbd>Esc</kbd><span>暂停</span></div>
+      <div class="help-row"><kbd>升级</kbd><span>升级只发 1 天赋点，不弹窗；回地图点「角色强化」花 TP</span></div>
+      <div class="help-row"><kbd>TP / SP</kbd><span>TP 只点天赋树；SP 只激活/升级技能（小技能 3 点、大招 6 点）</span></div>
     </div>
     <button class="btn ghost" id="btn-help-back">返回</button>
   </div>
@@ -310,12 +389,60 @@
   </div>
 </div>
 
+
+<!-- 开发者验证 / 面板 -->
+<div id="scr-devlock" class="screen hidden">
+  <div class="panel dev-panel">
+    <div class="panel-head">
+      <div><h2>开发者验证</h2><p class="sub">输入开发者密码（长按 L 2 秒可再次打开）</p></div>
+    </div>
+    <div id="dev-warn" class="dev-warn">
+      <p>这是只有开发者才能进入的地方，包含作弊与调试功能。</p>
+      <p class="dev-warn-sub">继续进入会默认关闭所有作弊开关。</p>
+      <div class="dev-actions">
+        <button class="btn primary" id="btn-dev-warn-ok">确认</button>
+        <button class="btn ghost" id="btn-dev-warn-back">返回</button>
+      </div>
+    </div>
+    <div id="dev-pass-wrap" class="hidden">
+    <div class="dev-row">
+      <input id="dev-pass" class="dev-input" type="password" autocomplete="off" placeholder="请输入密码" />
+    </div>
+    <div class="dev-actions">
+      <button class="btn primary" id="btn-dev-ok">确定</button>
+      <button class="btn ghost" id="btn-dev-cancel">返回</button>
+    </div>
+    <div class="dev-hint" id="dev-hint"></div>
+    </div>
+  </div>
+</div>
+
+<div id="scr-dev" class="screen hidden">
+  <div class="panel dev-panel">
+    <div class="panel-head">
+      <div><h2>开发者面板</h2><p class="sub">仅用于调试；资源直接加在当前这一局</p></div>
+    </div>
+    <div class="dev-stats" id="dev-stats"></div>
+    <div class="dev-btns">
+      <button class="btn" id="btn-dev-sp">技能点 +200</button>
+      <button class="btn" id="btn-dev-tp">天赋点 +200</button>
+      <button class="btn gold" id="btn-dev-gold">金币 +20000</button>
+      <button class="btn" id="btn-dev-nocd">技能无 CD：关</button>
+      <button class="btn" id="btn-dev-nores">技能无消耗：关</button>
+    </div>
+    <div class="dev-actions">
+      <button class="btn ghost" id="btn-dev-back">返回游戏</button>
+    </div>
+  </div>
+</div>
+
 <div id="tip" class="tip hidden"></div>
 
 <script src="src/util.js"></script>
 <script src="src/art.js"></script>
 <script src="src/portrait.js"></script>
 <script src="src/data.js"></script>
+<script src="src/tree.js"></script>
 <script src="src/run.js"></script>
 <script src="src/skills.js"></script>
 <script src="src/game.js"></script>

@@ -2,6 +2,7 @@
 (function () {
   var D = (window.DSC = window.DSC || {});
   var T = 48;
+  var frameT = 0;   // 当前帧时间（供弹体动画用）
 
   function rnd(a, b) { if (b === undefined) { b = a; a = 0; } return a + Math.random() * (b - a); }
 
@@ -19,6 +20,7 @@
 
   D.Render = function (G) {
     var g = D.ctx, W = D.W, H = D.H;
+    frameT = G.time || 0;
     if (!g) return;
     var dp = D.dpr || 1;
     g.setTransform(dp, 0, 0, dp, 0, 0);
@@ -379,13 +381,141 @@
         g.beginPath(); g.arc(f.x, f.y, f.r, 0, D.TAU); g.fill();
         g.restore();
       } else if (f.type === 'beam') {
+        var bw2 = f.width || 20, bdel = f.delay || 0;
         g.save();
         g.translate(f.x, f.y); g.rotate(f.aim);
-        var gr = g.createLinearGradient(0, 0, f.len, 0);
-        gr.addColorStop(0, 'rgba(190,230,255,0.75)');
-        gr.addColorStop(1, 'rgba(120,170,255,0)');
-        g.fillStyle = gr;
-        g.fillRect(0, -f.enemyBeam ? 14 : 10, f.len, f.enemyBeam ? 28 : 20);
+        if (f.enemyBeam) {
+          var egr = g.createLinearGradient(0, 0, f.len, 0);
+          egr.addColorStop(0, 'rgba(255,170,140,0.75)');
+          egr.addColorStop(1, 'rgba(255,90,60,0)');
+          g.fillStyle = egr;
+          g.fillRect(0, -14, f.len, 28);
+          g.restore();
+          return;
+        }
+        g.globalCompositeOperation = 'lighter';
+        g.lineCap = 'round';
+        if (f.t < bdel) {
+          // 蓄能：枪口聚能球 + 预亮细线 + 汇聚粒子
+          var ck2 = Math.max(0, 1 + (f.t - bdel) / Math.max(0.01, bdel));
+          var cg2 = g.createRadialGradient(0, 0, 2, 0, 0, 62 + 46 * ck2);
+          cg2.addColorStop(0, 'rgba(240,232,255,' + (0.5 + 0.45 * ck2).toFixed(3) + ')');
+          cg2.addColorStop(0.42, 'rgba(168,130,255,' + (0.22 + 0.28 * ck2).toFixed(3) + ')');
+          cg2.addColorStop(1, 'rgba(90,60,200,0)');
+          g.fillStyle = cg2;
+          g.beginPath(); g.arc(0, 0, 62 + 46 * ck2, 0, D.TAU); g.fill();
+          g.strokeStyle = 'rgba(214,198,255,' + (0.16 + 0.3 * ck2).toFixed(3) + ')';
+          g.lineWidth = 1 + 2.6 * ck2;
+          g.beginPath(); g.moveTo(0, 0); g.lineTo(f.len, 0); g.stroke();
+          for (var cp2 = 0; cp2 < 10; cp2++) {
+            var ca2 = cp2 / 10 * D.TAU + frameT * 2.4;
+            var cr2 = 78 * (1 - ck2) + 9;
+            g.fillStyle = 'rgba(216,198,255,' + (0.2 + 0.45 * ck2).toFixed(3) + ')';
+            g.beginPath(); g.arc(Math.cos(ca2) * cr2, Math.sin(ca2) * cr2, 1.7, 0, D.TAU); g.fill();
+          }
+          g.restore();
+          return;
+        }
+        var bk2 = Math.min(1, f.t - bdel);
+        var fadeIn2 = Math.min(1, bk2 / 0.12);
+        var pulse2 = 0.88 + 0.12 * Math.sin(frameT * 17);
+        // 外层光晕
+        g.strokeStyle = 'rgba(150,110,255,' + (0.075 * fadeIn2).toFixed(3) + ')';
+        g.lineWidth = bw2 * 2.2 * pulse2;
+        g.beginPath(); g.moveTo(0, 0); g.lineTo(f.len, 0); g.stroke();
+        // 中层主体
+        var bg1 = g.createLinearGradient(0, 0, f.len, 0);
+        bg1.addColorStop(0, 'rgba(206,188,255,' + (0.5 * fadeIn2).toFixed(3) + ')');
+        bg1.addColorStop(0.72, 'rgba(150,110,250,' + (0.3 * fadeIn2).toFixed(3) + ')');
+        bg1.addColorStop(1, 'rgba(120,90,220,0)');
+        g.strokeStyle = bg1;
+        g.lineWidth = bw2 * 0.82 * pulse2;
+        g.beginPath(); g.moveTo(0, 0); g.lineTo(f.len, 0); g.stroke();
+        // 白芯
+        g.strokeStyle = 'rgba(255,250,255,' + (0.8 * fadeIn2).toFixed(3) + ')';
+        g.lineWidth = Math.max(1.6, bw2 * 0.13);
+        g.beginPath(); g.moveTo(0, 0); g.lineTo(f.len, 0); g.stroke();
+        // 沿射线流动的能量脉冲
+        for (var bp2 = 0; bp2 < 9; bp2++) {
+          var bx3 = ((frameT * 620 + bp2 * f.len / 9) % f.len);
+          var bgd = g.createRadialGradient(bx3, 0, 0, bx3, 0, bw2 * 0.9);
+          bgd.addColorStop(0, 'rgba(255,255,255,0.22)');
+          bgd.addColorStop(0.5, 'rgba(200,175,255,0.12)');
+          bgd.addColorStop(1, 'rgba(150,110,255,0)');
+          g.fillStyle = bgd;
+          g.beginPath(); g.arc(bx3, 0, bw2 * 0.62, 0, D.TAU); g.fill();
+        }
+        // 边缘电弧
+        for (var ba2 = 0; ba2 < 3; ba2++) {
+          var bph2 = frameT * 9 + ba2 * 2.1;
+          g.strokeStyle = 'rgba(214,196,255,' + ((0.16 + 0.1 * ba2) * fadeIn2).toFixed(3) + ')';
+          g.lineWidth = 1.1;
+          g.beginPath();
+          for (var bxx = 0; bxx <= f.len; bxx += 34) {
+            var offy2 = Math.sin(bxx * 0.042 + bph2) * (bw2 * 0.34 + 3) * (1 - bxx / f.len * 0.4);
+            if (bxx === 0) g.moveTo(bxx, offy2); else g.lineTo(bxx, offy2);
+          }
+          g.stroke();
+        }
+        // 枪口 + 端点爆闪
+        var mg2 = g.createRadialGradient(0, 0, 0, 0, 0, bw2 * 1.15);
+        mg2.addColorStop(0, 'rgba(255,255,255,' + (0.34 * fadeIn2).toFixed(3) + ')');
+        mg2.addColorStop(0.4, 'rgba(200,170,255,' + (0.18 * fadeIn2).toFixed(3) + ')');
+        mg2.addColorStop(1, 'rgba(140,100,255,0)');
+        g.fillStyle = mg2;
+        g.beginPath(); g.arc(0, 0, bw2 * 0.8, 0, D.TAU); g.fill();
+        g.beginPath(); g.arc(f.len, 0, bw2 * 1.1, 0, D.TAU); g.fill();
+        g.restore();
+      } else if (f.type === 'soulcut') {
+        var sck = Math.min(1, f.t / f.dur);
+        g.save();
+        g.globalCompositeOperation = 'lighter';
+        g.translate(f.x, f.y);
+        var shalf = (f.arc * Math.PI / 180) / 2;
+        // 主斩击：一条随扩散变薄变亮的宽带
+        var srad2 = f.range * (0.62 + 0.56 * Math.min(1, sck * 1.9));
+        // 三层错峰刀光：细而锐利，带渐隐残影
+        var _sl = f.layers || 3;
+        for (var sw3 = 0; sw3 < _sl; sw3++) {
+          var sd = Math.max(0, sck - sw3 * 0.075);
+          var sa2 = f.range * (0.62 + 0.56 * Math.min(1, sd * 1.9));
+          var sb2 = Math.max(0, 1 - sd * 1.5);
+          if (sb2 <= 0) continue;
+          g.strokeStyle = hexA(f.core || '#ffe6a8', 0.62 * sb2);
+          g.lineWidth = Math.max(1.2, (7 - sw3 * 1.8) * sb2);
+          g.lineCap = 'round';
+          g.beginPath(); g.arc(0, 0, sa2 - sw3 * 5, f.aim - shalf * (0.97 - sw3 * 0.04), f.aim + shalf * (0.97 - sw3 * 0.04)); g.stroke();
+        }
+        // 白热刃线 + 外缘辉光
+        g.strokeStyle = 'rgba(255,255,248,' + (0.9 * (1 - sck)).toFixed(3) + ')';
+        g.lineWidth = 2.2;
+        g.beginPath(); g.arc(0, 0, srad2, f.aim - shalf * 0.9, f.aim + shalf * 0.9); g.stroke();
+        g.strokeStyle = hexA(f.col || '#ffb060', 0.22 * (1 - sck));
+        g.lineWidth = 16 * (1 - sck * 0.8);
+        g.beginPath(); g.arc(0, 0, srad2, f.aim - shalf, f.aim + shalf); g.stroke();
+        // 前缘亮刃
+        for (var sw2 = 0; sw2 < 2; sw2++) {
+          var ledA = f.aim + (sw2 ? shalf : -shalf);
+          var lx = Math.cos(ledA) * srad2, ly = Math.sin(ledA) * srad2;
+          var lr = 26 * (1 - sck);
+          var lg3 = g.createRadialGradient(lx, ly, 0, lx, ly, lr * 1.8);
+          lg3.addColorStop(0, 'rgba(255,255,240,0.85)');
+          lg3.addColorStop(0.4, 'rgba(255,196,110,0.4)');
+          lg3.addColorStop(1, 'rgba(255,150,60,0)');
+          g.fillStyle = lg3;
+          g.beginPath(); g.arc(lx, ly, lr * 1.8, 0, D.TAU); g.fill();
+        }
+        g.strokeStyle = 'rgba(255,180,120,' + (0.4 * (1 - sck)).toFixed(3) + ')';
+        g.lineWidth = 1.6;
+        var _crk = (f.cracks == null ? 9 : f.cracks);
+        for (var ck3 = 0; ck3 < _crk; ck3++) {
+          var ca3 = f.aim - shalf + (ck3 / Math.max(1, _crk - 1)) * shalf * 2;
+          var r03 = f.range * (0.22 + 0.55 * sck), r13 = r03 + 24 + (ck3 % 3) * 16;
+          g.beginPath();
+          g.moveTo(Math.cos(ca3) * r03, Math.sin(ca3) * r03);
+          g.lineTo(Math.cos(ca3) * r13, Math.sin(ca3) * r13);
+          g.stroke();
+        }
         g.restore();
       }
     });
@@ -424,6 +554,146 @@
     });
 
     if (G.player) drawPlayer(g, G);
+
+    // 致命狙击蓄力：贯穿瞄准线 + 蓄能环 + 汇聚粒子
+    if (G.player && G.chargeShot && G.chargeShot.s) {
+      var csg = G.chargeShot, csp = G.player;
+      var cpr = Math.min(1, 1 - csg.t / (csg.s.charge || 1));
+      var aimA = csp.aim;
+      var len = Math.min(560, (csg.s.range || 900));
+      var ox = csp.x + Math.cos(aimA) * 18, oy = csp.y - 16 + Math.sin(aimA) * 18;
+      var ex = csp.x + Math.cos(aimA) * len, ey = csp.y - 16 + Math.sin(aimA) * len;
+      g.save();
+      g.globalCompositeOperation = 'lighter';
+      g.strokeStyle = 'rgba(255,180,80,' + (0.05 + 0.16 * cpr).toFixed(3) + ')';
+      g.lineWidth = 7 + 9 * cpr;
+      g.beginPath(); g.moveTo(ox, oy); g.lineTo(ex, ey); g.stroke();
+      g.setLineDash([16, 12]); g.lineDashOffset = -frameT * 90;
+      g.strokeStyle = 'rgba(255,214,140,' + (0.10 + 0.35 * cpr).toFixed(3) + ')';
+      g.lineWidth = 1.2 + 2.6 * cpr;
+      g.beginPath(); g.moveTo(ox, oy); g.lineTo(ex, ey); g.stroke();
+      g.setLineDash([]);
+      g.strokeStyle = 'rgba(255,250,236,' + (0.18 + 0.55 * cpr).toFixed(3) + ')';
+      g.lineWidth = 0.8 + 1.1 * cpr;
+      g.beginPath(); g.moveTo(ox, oy); g.lineTo(ex, ey); g.stroke();
+      // 末端狙击镜分划
+      g.strokeStyle = 'rgba(255,232,180,' + (0.30 + 0.45 * cpr).toFixed(3) + ')';
+      g.lineWidth = 1.4;
+      g.beginPath(); g.arc(ex, ey, 16 + 4 * cpr, 0, D.TAU); g.stroke();
+      g.beginPath(); g.arc(ex, ey, 4.5, 0, D.TAU); g.stroke();
+      g.beginPath(); g.moveTo(ex - 26, ey); g.lineTo(ex - 10, ey); g.stroke();
+      g.beginPath(); g.moveTo(ex + 10, ey); g.lineTo(ex + 26, ey); g.stroke();
+      g.beginPath(); g.moveTo(ex, ey - 26); g.lineTo(ex, ey - 10); g.stroke();
+      g.beginPath(); g.moveTo(ex, ey + 10); g.lineTo(ex, ey + 26); g.stroke();
+      g.strokeStyle = 'rgba(255,206,120,' + (0.35 + 0.45 * cpr).toFixed(3) + ')';
+      g.lineWidth = 3;
+      g.beginPath(); g.arc(csp.x, csp.y + 2, 30 + 6 * cpr, -Math.PI / 2, -Math.PI / 2 + D.TAU * cpr); g.stroke();
+      g.strokeStyle = 'rgba(255,236,190,0.35)'; g.lineWidth = 1.2;
+      g.setLineDash([6, 7]); g.lineDashOffset = frameT * 40;
+      g.beginPath(); g.ellipse(csp.x, csp.y + 2, 40 + 10 * cpr, 14 + 4 * cpr, 0, 0, D.TAU); g.stroke();
+      g.setLineDash([]);
+      for (var ci = 0; ci < 12; ci++) {
+        var cph = (frameT * 1.6 + ci / 12) % 1;
+        var rad = (1 - cph) * (46 + 26 * cpr) + 10;
+        var ca = ci * 1.9 + frameT * 2.4;
+        var cxp = csp.x + Math.cos(ca) * rad, cyp = csp.y - 16 + Math.sin(ca) * rad * 0.8;
+        g.fillStyle = 'rgba(255,' + (200 + Math.round(45 * cph)) + ',150,' + (0.8 * cph).toFixed(3) + ')';
+        g.beginPath(); g.arc(cxp, cyp, 1.2 + 2.2 * cph, 0, D.TAU); g.fill();
+      }
+      var orbR = 4 + 9 * cpr;
+      var og2 = g.createRadialGradient(csp.x + 14, csp.y - 18, 1, csp.x + 14, csp.y - 18, orbR * 2.2);
+      og2.addColorStop(0, 'rgba(255,255,246,0.8)');
+      og2.addColorStop(0.4, 'rgba(255,196,96,0.5)');
+      og2.addColorStop(1, 'rgba(255,140,40,0)');
+      g.fillStyle = og2;
+      g.beginPath(); g.arc(csp.x + 14, csp.y - 18, orbR * 2.2, 0, D.TAU); g.fill();
+      g.restore();
+    }
+
+    // 战士重击蓄力：扇形范围预览（随蓄力扩张，跨过重击阈值后转为琥珀色并脉冲）
+    if (G.player && G.run && G.run.cls === 'warrior' && G.player.charging) {
+      var cwr = D.CLASSES.warrior || {};
+      var cwt = G.chargeT ? G.chargeT() : 0;
+      var cwReady = cwt >= 0.5;
+      var cwK = Math.min(1, cwt / 0.5);                    // 0..1 = 轻击范围 → 重击范围
+      var cwR0 = cwr.basicRange || 88, cwR1 = cwr.heavyRange || 106;
+      var cwA0 = (cwr.basicArc || 104) * Math.PI / 180, cwA1 = (cwr.heavyArc || 120) * Math.PI / 180;
+      var cwR = cwR0 + (cwR1 - cwR0) * cwK;
+      var cwA = cwA0 + (cwA1 - cwA0) * cwK;
+      var cwPulse = cwReady ? 1 + 0.045 * Math.sin(G.time * 11) : 1;
+      var cwRGB = cwReady ? '255,190,90' : '255,236,190';
+      var cwAim = G.player.aim;
+      g.save();
+      g.translate(G.player.x, G.player.y - 8);
+      // 扇形填充
+      g.beginPath();
+      g.moveTo(0, 0);
+      g.arc(0, 0, cwR * cwPulse, cwAim - cwA / 2, cwAim + cwA / 2);
+      g.closePath();
+      g.fillStyle = 'rgba(' + cwRGB + ',' + (cwReady ? 0.15 : 0.08) + ')';
+      g.fill();
+      // 内缘一圈淡淡的过渡，避免色块直接压在地面上
+      g.beginPath();
+      g.arc(0, 0, cwR * cwPulse * 0.55, cwAim - cwA / 2, cwAim + cwA / 2);
+      g.strokeStyle = 'rgba(' + cwRGB + ',0.16)';
+      g.lineWidth = 1.4;
+      g.stroke();
+      // 外缘弧 + 两条边线
+      g.strokeStyle = 'rgba(' + cwRGB + ',' + (cwReady ? 0.85 : 0.5) + ')';
+      g.lineWidth = cwReady ? 2.8 : 1.8;
+      g.beginPath();
+      g.arc(0, 0, cwR * cwPulse, cwAim - cwA / 2, cwAim + cwA / 2);
+      g.stroke();
+      g.lineWidth = 1.2;
+      [-1, 1].forEach(function (sgn) {
+        g.beginPath();
+        g.moveTo(Math.cos(cwAim + sgn * cwA / 2) * (cwR * 0.22), Math.sin(cwAim + sgn * cwA / 2) * (cwR * 0.22));
+        g.lineTo(Math.cos(cwAim + sgn * cwA / 2) * cwR * cwPulse, Math.sin(cwAim + sgn * cwA / 2) * cwR * cwPulse);
+        g.stroke();
+      });
+      // 就绪后：外弧加刻度 + 一圈脉冲扩散
+      if (cwReady) {
+        g.lineWidth = 1.6;
+        for (var cwI = 0; cwI <= 6; cwI++) {
+          var cwAng = cwAim - cwA / 2 + (cwI / 6) * cwA;
+          g.beginPath();
+          g.moveTo(Math.cos(cwAng) * cwR * cwPulse, Math.sin(cwAng) * cwR * cwPulse);
+          g.lineTo(Math.cos(cwAng) * (cwR * cwPulse + 5), Math.sin(cwAng) * (cwR * cwPulse + 5));
+          g.stroke();
+        }
+        var cwPh = (G.time * 1.6) % 1;
+        g.strokeStyle = 'rgba(255,200,110,' + (0.35 * (1 - cwPh)) + ')';
+        g.lineWidth = 2;
+        g.beginPath();
+        g.arc(0, 0, cwR * (0.9 + 0.35 * cwPh), cwAim - cwA / 2, cwAim + cwA / 2);
+        g.stroke();
+      }
+      g.restore();
+
+      // 脚下两段式蓄力条：白→金（0~50%）/ 金（50%~100%）
+      var pfx = G.player.x, pfy = G.player.y + 2;
+      var cwGaugeR = 26;
+      var cwS1 = Math.min(0.5, cwt) / 0.5;                 // 0→1：第一段（轻击范围蓄力）
+      var cwS2 = Math.max(0, (cwt - 0.5) / 0.5);           // 0→1：第二段（重击超蓄）
+      g.save();
+      g.strokeStyle = 'rgba(40,48,58,0.55)';
+      g.lineWidth = 3.2;
+      g.beginPath(); g.arc(pfx, pfy, cwGaugeR, 0, D.TAU); g.stroke();
+      g.strokeStyle = 'rgba(255,240,205,0.92)';
+      g.lineWidth = 2.6;
+      g.beginPath(); g.arc(pfx, pfy, cwGaugeR, -Math.PI / 2, -Math.PI / 2 + Math.PI * cwS1); g.stroke();
+      if (cwS2 > 0) {
+        g.strokeStyle = 'rgba(255,190,80,0.95)';
+        g.lineWidth = 2.6;
+        g.beginPath(); g.arc(pfx, pfy, cwGaugeR, Math.PI / 2, Math.PI / 2 + Math.PI * cwS2); g.stroke();
+      }
+      if (cwReady) {
+        g.strokeStyle = 'rgba(255,210,130,' + (0.55 + 0.35 * Math.sin(G.time * 11)) + ')';
+        g.lineWidth = 1.4;
+        g.beginPath(); g.arc(pfx, pfy, cwGaugeR + 4, 0, D.TAU); g.stroke();
+      }
+      g.restore();
+    }
 
     // 法师重击蓄力：准心处预示爆裂范围
     if (G.player && G.run && G.run.cls === 'mage' && G.player.charging && G.player.charge >= 0.45 && G.mouseWorld) {
@@ -530,6 +800,54 @@
         g.strokeStyle = f.color; g.lineWidth = 2;
         g.beginPath(); g.arc(f.x, f.y, f.r * (0.9 + 0.08 * Math.sin(G.time * 3)), 0, D.TAU); g.stroke();
         g.restore();
+      } else if (f.type === 'snipehit') {
+        var sk2 = 1 - Math.pow(1 - fk, 2);
+        g.save();
+        g.translate(f.x, f.y);
+        g.rotate(f.aim || 0);
+        g.globalCompositeOperation = 'lighter';
+        // 白热核心
+        var scR = 36 * (1 - fk * 0.7) + 7;
+        var scg = g.createRadialGradient(0, 0, 1, 0, 0, scR * 1.9);
+        scg.addColorStop(0, 'rgba(255,255,250,' + (0.78 * (1 - fk)).toFixed(3) + ')');
+        scg.addColorStop(0.4, 'rgba(255,226,160,' + (0.45 * (1 - fk)).toFixed(3) + ')');
+        scg.addColorStop(1, 'rgba(255,150,60,0)');
+        g.fillStyle = scg;
+        g.beginPath(); g.arc(0, 0, scR * 1.7, 0, D.TAU); g.fill();
+        // 沿箭向压扁的冲击波
+        for (var sc = 0; sc < 2; sc++) {
+          var scA = (1 - fk) * (sc ? 0.55 : 0.95);
+          var scW = 34 + (sc ? 132 : 208) * sk2;
+          var scH = 8 + (sc ? 34 : 60) * sk2;
+          g.strokeStyle = 'rgba(255,' + (sc ? 232 : 248) + ',' + (sc ? 180 : 222) + ',' + scA.toFixed(3) + ')';
+          g.lineWidth = (sc ? 1.6 : 3.6) + 3 * (1 - fk);
+          g.beginPath(); g.ellipse(0, 0, scW, scH, 0, 0, D.TAU); g.stroke();
+        }
+        // 前后掠射光条
+        g.lineCap = 'round';
+        for (var sl = 0; sl < 14; sl++) {
+          var sla = (sl / 13 - 0.5) * 0.95 + (sl % 3 - 1) * 0.1;
+          var sl0 = 16 + 44 * sk2 + (sl % 4) * 15;
+          var sl1 = sl0 + (56 + (sl % 5) * 36) * (1 - fk * 0.45);
+          g.strokeStyle = 'rgba(255,' + (198 + (sl % 4) * 15) + ',' + (128 + (sl % 3) * 42) + ',' + ((1 - fk) * 0.55).toFixed(3) + ')';
+          g.lineWidth = sl % 3 === 0 ? 2.4 : 1.2;
+          g.beginPath();
+          g.moveTo(Math.cos(sla) * sl0, Math.sin(sla) * sl0 * 0.55);
+          g.lineTo(Math.cos(sla) * sl1, Math.sin(sla) * sl1 * 0.55);
+          g.stroke();
+        }
+        // 纵向光柱
+        var pilA = Math.max(0, 1 - fk * 2.2);
+        if (pilA > 0) {
+          var pilH = 240 * (0.35 + sk2 * 0.65);
+          var pilG = g.createLinearGradient(-28, 0, 28, 0);
+          pilG.addColorStop(0, 'rgba(255,216,150,0)');
+          pilG.addColorStop(0.5, 'rgba(255,252,240,' + (0.5 * pilA).toFixed(3) + ')');
+          pilG.addColorStop(1, 'rgba(255,216,150,0)');
+          g.fillStyle = pilG;
+          g.fillRect(-28, -pilH / 2, 56, pilH);
+        }
+        g.restore();
       }
     });
 
@@ -542,6 +860,27 @@
         g.save();
         g.lineWidth = 1.8; g.setLineDash([7, 6]);
         if (aimA.mode === 'dir') {
+          if (aimA.s && aimA.s.arc) {
+            var secA = Math.atan2(aimA.y - aimP.y, aimA.x - aimP.x);
+            var secR = aimA.s.range || 130;
+            var secHalf = (aimA.s.arc * Math.PI / 180) / 2;
+            g.fillStyle = ac + '0.13)';
+            g.beginPath();
+            g.moveTo(aimP.x, aimP.y);
+            g.arc(aimP.x, aimP.y, secR, secA - secHalf, secA + secHalf);
+            g.closePath();
+            g.fill(); g.stroke();
+            g.setLineDash([]);
+            g.strokeStyle = ac + '0.9)'; g.lineWidth = 2.6;
+            g.beginPath(); g.arc(aimP.x, aimP.y, secR, secA - secHalf, secA + secHalf); g.stroke();
+            g.strokeStyle = ac + '0.35)'; g.lineWidth = 1.2;
+            for (var seci = 1; seci <= 3; seci++) {
+              g.beginPath();
+              g.arc(aimP.x, aimP.y, secR * seci / 4, secA - secHalf, secA + secHalf);
+              g.stroke();
+            }
+            g.setLineDash([7, 6]);
+          }
           g.strokeStyle = ac + '0.55)';
           g.beginPath(); g.moveTo(aimP.x, aimP.y); g.lineTo(aimA.x, aimA.y); g.stroke();
           var da = Math.atan2(aimA.y - aimP.y, aimA.x - aimP.x);
@@ -566,6 +905,39 @@
           g.moveTo(aimA.x - 12, aimA.y); g.lineTo(aimA.x + 12, aimA.y);
           g.moveTo(aimA.x, aimA.y - 12); g.lineTo(aimA.x, aimA.y + 12);
           g.stroke();
+        } else if (aimA.mode === 'self') {
+          // 自身范围：以玩家为圆心的实心圈
+          var srR = aimA.s.radius || (aimA.s.dist ? 0 : 120);
+          if (srR > 0) {
+            g.setLineDash([]);
+            g.fillStyle = ac + '0.10)';
+            g.strokeStyle = ac + '0.75)'; g.lineWidth = 2;
+            g.beginPath(); g.arc(aimP.x, aimP.y, srR, 0, D.TAU); g.fill(); g.stroke();
+            g.strokeStyle = ac + '0.9)'; g.lineWidth = 1.6;
+            g.beginPath(); g.arc(aimP.x, aimP.y, srR * (0.55 + 0.05 * Math.sin(G.time * 6)), 0, D.TAU); g.stroke();
+            g.fillStyle = ac + '0.85)';
+            for (var si4 = 0; si4 < 8; si4++) {
+              var sa4 = si4 * D.TAU / 8 + G.time * 0.6;
+              g.beginPath(); g.arc(aimP.x + Math.cos(sa4) * srR, aimP.y + Math.sin(sa4) * srR, 2.4, 0, D.TAU); g.fill();
+            }
+          }
+        } else if (aimA.mode === 'cone') {
+          // 扇形范围：朝准心的扇形填充 + 弧线
+          var coA = Math.atan2(aimA.y - aimP.y, aimA.x - aimP.x);
+          var coR = aimA.s.range || 130;
+          var coH = ((aimA.s.arc || 100) * Math.PI / 180) / 2;
+          g.setLineDash([]);
+          g.fillStyle = ac + '0.12)';
+          g.beginPath(); g.moveTo(aimP.x, aimP.y);
+          g.arc(aimP.x, aimP.y, coR, coA - coH, coA + coH); g.closePath(); g.fill();
+          g.strokeStyle = ac + '0.9)'; g.lineWidth = 2.4;
+          g.beginPath(); g.arc(aimP.x, aimP.y, coR, coA - coH, coA + coH); g.stroke();
+          g.strokeStyle = ac + '0.35)'; g.lineWidth = 1.2;
+          for (var coi = 1; coi <= 3; coi++) {
+            g.beginPath(); g.arc(aimP.x, aimP.y, coR * coi / 4, coA - coH, coA + coH); g.stroke();
+          }
+          g.strokeStyle = ac + '0.6)'; g.lineWidth = 1.6;
+          g.beginPath(); g.moveTo(aimP.x, aimP.y); g.lineTo(aimP.x + Math.cos(coA) * coR, aimP.y + Math.sin(coA) * coR); g.stroke();
         } else if (aimA.mode === 'lock') {
           if (aimA.target) {
             var tg = aimA.target;
@@ -584,6 +956,21 @@
             g.beginPath(); g.arc(mww.x, mww.y, 20, 0, D.TAU); g.stroke();
           }
         }
+        g.restore();
+      }
+      // 吟唱投送范围：火球等吟唱技能在准心显示落点圈
+      var chp = G.player.channel;
+      if (chp && chp.s) {
+        var chR = chp.s.radius || 90;
+        var chK = Math.min(1, chp.t / chp.dur);
+        g.save();
+        g.fillStyle = 'rgba(255,154,60,0.10)';
+        g.strokeStyle = 'rgba(255,196,120,0.8)'; g.lineWidth = 2;
+        g.beginPath(); g.arc(chp.x, chp.y, chR, 0, D.TAU); g.fill(); g.stroke();
+        g.strokeStyle = 'rgba(255,236,190,0.95)'; g.lineWidth = 3;
+        g.beginPath(); g.arc(chp.x, chp.y, chR + 6, -Math.PI / 2, -Math.PI / 2 + D.TAU * chK); g.stroke();
+        g.fillStyle = 'rgba(255,180,90,0.9)';
+        g.beginPath(); g.arc(chp.x, chp.y, 3 + 3 * chK, 0, D.TAU); g.fill();
         g.restore();
       }
       // 准星
@@ -645,7 +1032,7 @@
         g.globalAlpha = (1 - k) * 0.95; g.lineWidth = sw;
         g.beginPath(); g.arc(r.x, r.y, sr, r.aim - r.a / 2, r.aim + r.a / 2); g.stroke();
         g.globalAlpha = (1 - k) * 0.9; g.lineWidth = Math.max(0.8, sw * 0.35);
-        g.strokeStyle = '#ffffff';
+        g.strokeStyle = r.core || '#ffffff';
         g.beginPath(); g.arc(r.x, r.y, sr - sw * 0.6, r.aim - r.a / 2, r.aim + r.a / 2); g.stroke();
       } else {
         g.lineWidth = r.wide ? 4 : 2;
@@ -808,6 +1195,178 @@
     g.restore();
   }
 
+  function drawBigBuff(g, G, p, view, time, phase) {
+    var bigs = p.buffBig;
+    for (var i = 0; i < bigs.length; i++) {
+      var b = bigs[i], c = b.c || '#ffd166';
+      g.save();
+      g.globalCompositeOperation = 'lighter';
+      if (phase === 'under') {
+        if (b.kind === 'avatar') {
+          // 天神下凡：金色天光柱 + 地面光环
+          var pg2 = g.createLinearGradient(p.x - 44, 0, p.x + 44, 0);
+          pg2.addColorStop(0, hexA(c, 0));
+          pg2.addColorStop(0.5, hexA(c, 0.11));
+          pg2.addColorStop(1, hexA(c, 0));
+          g.fillStyle = pg2;
+          g.fillRect(p.x - 44, p.y - 168, 88, 168);
+          g.strokeStyle = hexA(c, 0.24); g.lineWidth = 2.0;
+          g.beginPath();
+          g.ellipse(p.x, p.y, 42 + 2.4 * Math.sin(time * 3.2), 13, 0, 0, D.TAU);
+          g.stroke();
+        } else if (b.kind === 'laststand') {
+          // 背水一战：赤红地火 + 龟裂地纹
+          var rg3 = g.createRadialGradient(p.x, p.y, 4, p.x, p.y, 64);
+          rg3.addColorStop(0, hexA(c, 0.17));
+          rg3.addColorStop(1, hexA(c, 0));
+          g.fillStyle = rg3;
+          g.beginPath(); g.arc(p.x, p.y, 64, 0, D.TAU); g.fill();
+          g.strokeStyle = hexA(c, 0.24); g.lineWidth = 1.6;
+          for (var cr3 = 0; cr3 < 8; cr3++) {
+            var ca4 = cr3 / 8 * D.TAU + 0.34;
+            var rr4 = 16 + (cr3 % 3) * 8;
+            g.beginPath();
+            g.moveTo(p.x + Math.cos(ca4) * rr4, p.y + Math.sin(ca4) * rr4 * 0.42);
+            g.lineTo(p.x + Math.cos(ca4 + 0.2) * (rr4 + 26), p.y + Math.sin(ca4 + 0.2) * (rr4 + 26) * 0.42);
+            g.stroke();
+          }
+          for (var fl = 0; fl < 7; fl++) {
+            var fa = fl / 7 * D.TAU + time * 1.4;
+            var fr = 26 + (fl % 3) * 8;
+            var fh = 22 + 12 * Math.sin(time * 9 + fl);
+            var fx3 = p.x + Math.cos(fa) * fr, fy3 = p.y + Math.sin(fa) * fr * 0.42;
+            var fg = g.createLinearGradient(fx3, fy3, fx3, fy3 - fh);
+            fg.addColorStop(0, hexA(c, 0.24));
+            fg.addColorStop(1, hexA(c, 0));
+            g.fillStyle = fg;
+            g.beginPath();
+            g.moveTo(fx3 - 4, fy3);
+            g.quadraticCurveTo(fx3, fy3 - fh, fx3 + 4, fy3);
+            g.closePath(); g.fill();
+          }
+        } else if (b.kind === 'stop') {
+          // 时间静止：脚下钟面
+          g.strokeStyle = hexA(c, 0.55); g.lineWidth = 2;
+          g.beginPath(); g.ellipse(p.x, p.y, 50, 20, 0, 0, D.TAU); g.stroke();
+          g.beginPath(); g.ellipse(p.x, p.y, 42, 17, 0, 0, D.TAU); g.stroke();
+          for (var tk = 0; tk < 12; tk++) {
+            var ta = tk / 12 * D.TAU;
+            var tl = tk % 3 === 0 ? 8 : 5;
+            g.beginPath();
+            g.moveTo(p.x + Math.cos(ta) * 42, p.y + Math.sin(ta) * 17);
+            g.lineTo(p.x + Math.cos(ta) * (42 + tl), p.y + Math.sin(ta) * (17 + tl * 0.4));
+            g.stroke();
+          }
+        } else {
+          // 元素共鸣：紫罗兰双光柱 + 六芒法阵
+          var vg3 = g.createLinearGradient(p.x - 56, 0, p.x + 56, 0);
+          vg3.addColorStop(0, hexA(c, 0));
+          vg3.addColorStop(0.5, hexA(c, 0.22));
+          vg3.addColorStop(1, hexA(c, 0));
+          g.fillStyle = vg3;
+          g.fillRect(p.x - 56, p.y - 156, 112, 156);
+          g.strokeStyle = hexA(c, 0.5); g.lineWidth = 2;
+          g.beginPath(); g.ellipse(p.x, p.y, 54, 21, 0, 0, D.TAU); g.stroke();
+          g.beginPath();
+          for (var hx3 = 0; hx3 < 6; hx3++) {
+            var ha3 = hx3 / 6 * D.TAU - Math.PI / 2 + time * 0.7;
+            var px3 = p.x + Math.cos(ha3) * 54, py3 = p.y + Math.sin(ha3) * 21;
+            if (hx3 === 0) g.moveTo(px3, py3); else g.lineTo(px3, py3);
+          }
+          g.closePath(); g.stroke();
+          g.strokeStyle = hexA(c, 0.3); g.lineWidth = 1.4;
+          g.beginPath();
+          for (var hx4 = 0; hx4 < 6; hx4++) {
+            var ha4 = hx4 / 6 * D.TAU + Math.PI / 2 - time * 0.9;
+            var px4 = p.x + Math.cos(ha4) * 38, py4 = p.y + Math.sin(ha4) * 15;
+            if (hx4 === 0) g.moveTo(px4, py4); else g.lineTo(px4, py4);
+          }
+          g.closePath(); g.stroke();
+        }
+      } else {
+        var pulse3 = 0.72 + 0.28 * Math.sin(time * (b.kind === 'laststand' ? 11 : 6));
+        if (b.kind === 'avatar') {
+          for (var ring2 = 0; ring2 < 2; ring2++) {
+            g.strokeStyle = hexA(c, (0.14 + 0.11 * pulse3) * (ring2 ? 0.75 : 1));
+            g.lineWidth = ring2 ? 1.6 : 2.6;
+            g.setLineDash([10, 12]);
+            g.lineDashOffset = -time * 26 * (ring2 ? -1 : 1);
+            g.beginPath();
+            g.ellipse(p.x, p.y - 24, ring2 ? 40 : 58, ring2 ? 17 : 24, 0, 0, D.TAU);
+            g.stroke();
+          }
+          g.setLineDash([]); g.lineDashOffset = 0;
+        }
+        if (b.kind === 'resonance') {
+          for (var ob = 0; ob < 3; ob++) {
+            var oa2 = time * 1.5 + ob * D.TAU / 3;
+            var ox2 = p.x + Math.cos(oa2) * 40, oy2 = p.y - 26 + Math.sin(oa2) * 16;
+            var og3 = g.createRadialGradient(ox2, oy2, 0, ox2, oy2, 11);
+            og3.addColorStop(0, 'rgba(240,232,255,0.95)');
+            og3.addColorStop(0.35, hexA(c, 0.7));
+            og3.addColorStop(1, hexA(c, 0));
+            g.fillStyle = og3;
+            g.beginPath(); g.arc(ox2, oy2, 11, 0, D.TAU); g.fill();
+            g.fillStyle = 'rgba(255,255,255,0.85)';
+            g.beginPath(); g.arc(ox2, oy2, 2.2, 0, D.TAU); g.fill();
+          }
+        }
+        if (b.kind === 'stop') {
+          // 指针 + 外圈刻度
+          var hs = time * 1.6;
+          g.strokeStyle = hexA(c, 0.8); g.lineWidth = 2.4;
+          g.beginPath(); g.moveTo(p.x, p.y - 24); g.lineTo(p.x + Math.cos(hs) * 26, p.y - 24 + Math.sin(hs) * 10); g.stroke();
+          g.strokeStyle = hexA(c, 0.45); g.lineWidth = 1.4;
+          g.beginPath(); g.moveTo(p.x, p.y - 24); g.lineTo(p.x + Math.cos(hs * 3) * 16, p.y - 24 + Math.sin(hs * 3) * 6); g.stroke();
+          g.strokeStyle = hexA(c, 0.3); g.lineWidth = 1.6;
+          g.setLineDash([6, 10]); g.lineDashOffset = time * 18;
+          g.beginPath(); g.ellipse(p.x, p.y - 20, 62, 26, 0, 0, D.TAU); g.stroke();
+          g.setLineDash([]); g.lineDashOffset = 0;
+        }
+        var pn2 = b.kind === 'laststand' ? 10 : 7;
+        for (var pi2 = 0; pi2 < pn2; pi2++) {
+          var ph2 = (time * 0.85 + pi2 / pn2) % 1;
+          var ppx2 = p.x + Math.sin(pi2 * 2.7 + time * 2.1) * (12 + pi2 * 1.6);
+          var ppy2 = p.y - 6 - ph2 * 78;
+          g.fillStyle = hexA(c, ((1 - ph2) * 0.55).toFixed(3));
+          g.beginPath(); g.arc(ppx2, ppy2, 1.4 + (1 - ph2) * 1.7, 0, D.TAU); g.fill();
+        }
+        if (b.kind === 'laststand') {
+          // 背水一战：双眼烧起红光
+          var eyY = p.y - 49;
+          var eOffs = view.faceLeft ? [1.6, -4.5] : [-1.6, 4.5];
+          var eFl = 0.78 + 0.22 * Math.sin(time * 15);
+          for (var ei = 0; ei < 2; ei++) {
+            var egx = p.x + eOffs[ei];
+            var erg2 = g.createRadialGradient(egx, eyY, 0, egx, eyY, 3.8 * eFl);
+            erg2.addColorStop(0, 'rgba(255,86,52,0.9)');
+            erg2.addColorStop(0.38, 'rgba(255,44,22,0.62)');
+            erg2.addColorStop(1, 'rgba(255,30,12,0)');
+            g.fillStyle = erg2;
+            g.beginPath(); g.arc(egx, eyY, 3.8 * eFl, 0, D.TAU); g.fill();
+            var ffh = 6.5 + 3 * Math.sin(time * 12 + ei * 2.1);
+            var fg2 = g.createLinearGradient(egx, eyY + 1, egx, eyY + 1 - ffh);
+            fg2.addColorStop(0, 'rgba(255,96,44,0.8)');
+            fg2.addColorStop(1, 'rgba(255,60,30,0)');
+            g.fillStyle = fg2;
+            g.beginPath();
+            g.moveTo(egx - 2.4, eyY + 1);
+            g.quadraticCurveTo(egx - 3.4, eyY + 1 - ffh * 0.6, egx + (ei ? 1.6 : -1.6), eyY + 1 - ffh);
+            g.quadraticCurveTo(egx + 2.6, eyY + 1 - ffh * 0.45, egx + 2.4, eyY + 1);
+            g.closePath(); g.fill();
+          }
+        }
+        // 注意：这里不要再叠一次 drawPuppet——加法混合会把人物糊成一团白光
+        var gl2 = g.createRadialGradient(p.x, p.y - 22, 6, p.x, p.y - 22, 46);
+        gl2.addColorStop(0, hexA(c, (0.08 * pulse3).toFixed(3)));
+        gl2.addColorStop(1, hexA(c, 0));
+        g.fillStyle = gl2;
+        g.beginPath(); g.arc(p.x, p.y - 22, 46, 0, D.TAU); g.fill();
+      }
+      g.restore();
+    }
+  }
+
   function drawPlayer(g, G) {
     var p = G.player, run = G.run, time = G.time;
     var vis = p.buffVis;
@@ -819,6 +1378,7 @@
       pal: run.cls === 'ranger' ? D.PAL.ranger : run.cls === 'mage' ? D.PAL.mage : D.PAL.hero
     };
     if (vis && vis.aura) drawBuffAura(g, p, vis.aura, time);
+    if (p.buffBig && p.buffBig.length) drawBigBuff(g, G, p, view, time, 'under');
 
     // 残影拖尾：沿路径的渐隐光带（每 3 帧采样一次，保留约 0.6s）
     var ghost = vis && vis.trail;
@@ -854,6 +1414,7 @@
     if (p.invuln > 0) g.globalAlpha = 0.7;
     drawPuppet(g, G, view);
     g.globalAlpha = 1;
+    if (p.buffBig && p.buffBig.length) drawBigBuff(g, G, p, view, time, 'over');
 
     // 护盾
     if (p.shield > 0) {
@@ -1406,25 +1967,194 @@
     g.restore();
   }
 
+  /* 致命狙击：贯穿光带（世界坐标，画在弹体旋转之前） */
+  function drawSnipeTrail(g, s) {
+    if (!s.tr || s.tr.length < 6) return;
+    var n = s.tr.length;
+    var tx = s.tr[0], ty = s.tr[1];
+    var hx = s.tr[n - 2], hy = s.tr[n - 1];
+    var fl = 0.88 + 0.12 * Math.sin(frameT * 34);
+    g.save();
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    g.globalCompositeOperation = 'lighter';
+    g.beginPath();
+    g.moveTo(tx, ty);
+    for (var i = 2; i < n; i += 2) g.lineTo(s.tr[i], s.tr[i + 1]);
+    g.lineTo(s.x, s.y);
+    var layers = [[36, 0.14], [19, 0.26], [9, 0.44], [3.4, 0.8]];
+    for (var l = 0; l < layers.length; l++) {
+      var la = layers[l][1] * fl;
+      var lg = g.createLinearGradient(tx, ty, hx, hy);
+      lg.addColorStop(0, 'rgba(255,140,40,0)');
+      lg.addColorStop(0.45, 'rgba(255,168,70,' + (la * 0.45).toFixed(3) + ')');
+      lg.addColorStop(0.82, 'rgba(255,214,130,' + (la * 0.85).toFixed(3) + ')');
+      lg.addColorStop(1, 'rgba(255,252,236,' + la.toFixed(3) + ')');
+      g.strokeStyle = lg; g.lineWidth = layers[l][0]; g.stroke();
+    }
+    // 高亮核心线
+    var coreG = g.createLinearGradient(tx, ty, hx, hy);
+    coreG.addColorStop(0, 'rgba(255,220,160,0)');
+    coreG.addColorStop(0.7, 'rgba(255,246,220,0.55)');
+    coreG.addColorStop(1, 'rgba(255,255,255,0.95)');
+    g.strokeStyle = coreG; g.lineWidth = 1.6; g.stroke();
+    // 沿线飞散的火星
+    for (var mi = 0; mi < 5; mi++) {
+      var mp = (frameT * 2.2 + mi * 0.2) % 1;
+      var idx = Math.floor(mp * (n - 2) / 2) * 2;
+      var mx = s.tr[idx] + Math.sin(frameT * 9 + mi * 2.1) * 9;
+      var my = s.tr[idx + 1] + Math.cos(frameT * 7 + mi * 1.7) * 9;
+      g.fillStyle = 'rgba(255,214,150,' + (0.5 * (1 - mp)).toFixed(3) + ')';
+      g.beginPath(); g.arc(mx, my, 1.6, 0, D.TAU); g.fill();
+    }
+    g.restore();
+  }
+
+  /* 致命狙击：巨型贯穿箭（局部坐标，+x 为飞行方向） */
+  function drawSnipeShot(g, s) {
+    var pulse = 0.86 + 0.14 * Math.sin(frameT * 22);
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    var gr = g.createRadialGradient(0, 0, 2, 0, 0, 34 * pulse);
+    gr.addColorStop(0, 'rgba(255,250,228,0.95)');
+    gr.addColorStop(0.34, 'rgba(255,196,92,0.55)');
+    gr.addColorStop(1, 'rgba(255,140,40,0)');
+    g.fillStyle = gr;
+    g.beginPath(); g.arc(0, 0, 34 * pulse, 0, D.TAU); g.fill();
+    // 长枪主体（三层）
+    g.lineCap = 'round';
+    g.strokeStyle = 'rgba(255,150,50,0.8)'; g.lineWidth = 16;
+    g.beginPath(); g.moveTo(-44, 0); g.lineTo(38, 0); g.stroke();
+    g.strokeStyle = '#ffe0a0'; g.lineWidth = 8;
+    g.beginPath(); g.moveTo(-42, 0); g.lineTo(39, 0); g.stroke();
+    g.strokeStyle = '#fffdf4'; g.lineWidth = 3.2;
+    g.beginPath(); g.moveTo(-36, 0); g.lineTo(39, 0); g.stroke();
+    // 十字光晕（镜头耀斑）
+    var fg2 = g.createLinearGradient(0, -30, 0, 30);
+    fg2.addColorStop(0, 'rgba(255,220,150,0)');
+    fg2.addColorStop(0.5, 'rgba(255,248,224,0.55)');
+    fg2.addColorStop(1, 'rgba(255,220,150,0)');
+    g.fillStyle = fg2;
+    g.fillRect(6, -30, 30, 60);
+    var fg3 = g.createLinearGradient(-46, 0, 20, 0);
+    fg3.addColorStop(0, 'rgba(255,220,150,0)');
+    fg3.addColorStop(0.8, 'rgba(255,248,224,0.5)');
+    fg3.addColorStop(1, 'rgba(255,255,255,0.6)');
+    g.fillStyle = fg3;
+    g.fillRect(-46, -2.6, 66, 5.2);
+    // 双螺旋能量绸带
+    for (var rb = 0; rb < 2; rb++) {
+      var sgn = rb ? 1 : -1;
+      g.strokeStyle = 'rgba(255,' + (rb ? 214 : 176) + ',' + (rb ? 150 : 96) + ',0.5)';
+      g.lineWidth = rb ? 1.6 : 2.4;
+      g.beginPath();
+      for (var px3 = -60; px3 <= 0; px3 += 4) {
+        var wy = Math.sin(px3 * 0.11 + frameT * 12 + rb * Math.PI) * (3.4 + px3 * -0.02) * sgn;
+        if (px3 === -60) g.moveTo(px3, wy); else g.lineTo(px3, wy);
+      }
+      g.stroke();
+    }
+    // 旋转能量环
+    for (var ri = 0; ri < 3; ri++) {
+      var rx = -18 + ri * 13;
+      var rw = (7 - ri * 1.4) * (0.9 + 0.1 * Math.sin(frameT * 12 + ri));
+      g.strokeStyle = 'rgba(255,236,190,' + (0.55 - ri * 0.12).toFixed(3) + ')';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.ellipse(rx, 0, 4.4, rw, frameT * (5 + ri) % D.TAU, 0, D.TAU);
+      g.stroke();
+    }
+    g.restore();
+    // 箭头（带暗边，避免糊成一团）
+    g.beginPath();
+    g.moveTo(60, 0); g.lineTo(34, -14); g.lineTo(41, 0); g.lineTo(34, 14);
+    g.closePath();
+    g.fillStyle = '#fff8e2'; g.fill();
+    g.strokeStyle = 'rgba(140,70,16,0.55)'; g.lineWidth = 1.6; g.stroke();
+    g.fillStyle = '#ffbe57';
+    g.beginPath(); g.moveTo(41, -12.5); g.lineTo(25, -20); g.lineTo(31, -6); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(41, 12.5); g.lineTo(25, 20); g.lineTo(31, 6); g.closePath(); g.fill();
+    // 尾羽
+    g.fillStyle = '#ffd479';
+    g.beginPath(); g.moveTo(-44, 0); g.lineTo(-58, -9); g.lineTo(-52, 0); g.lineTo(-58, 9); g.closePath(); g.fill();
+    g.strokeStyle = 'rgba(255,246,216,0.9)'; g.lineWidth = 1.4;
+    g.beginPath(); g.moveTo(-30, -4); g.lineTo(-40, -6); g.stroke();
+    g.beginPath(); g.moveTo(-30, 4); g.lineTo(-40, 6); g.stroke();
+  }
+
+  // 「狙击手」书强化过的满蓄重击箭：细长能量梭镖（不是大招皮肤，也不是一支铅笔）
+  function drawBookArrow(g) {
+    g.save();
+    // 柔和外光
+    g.globalCompositeOperation = 'lighter';
+    var halo = g.createRadialGradient(2, 0, 1, 2, 0, 17);
+    halo.addColorStop(0, 'rgba(255,196,110,0.34)');
+    halo.addColorStop(1, 'rgba(255,160,60,0)');
+    g.fillStyle = halo;
+    g.beginPath(); g.arc(2, 0, 17, 0, D.TAU); g.fill();
+    g.restore();
+
+    // 尾羽：两片后掠的能量翼
+    g.fillStyle = 'rgba(255,186,88,0.92)';
+    g.beginPath(); g.moveTo(-14, 0); g.lineTo(-25, -5.6); g.lineTo(-19.5, -1.1); g.lineTo(-21, 0); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(-14, 0); g.lineTo(-25, 5.6); g.lineTo(-19.5, 1.1); g.lineTo(-21, 0); g.closePath(); g.fill();
+
+    // 梭镖主体：中段最宽、前后收尖
+    var bg = g.createLinearGradient(0, -3.6, 0, 3.6);
+    bg.addColorStop(0, '#fff6da');
+    bg.addColorStop(0.42, '#ffcb6e');
+    bg.addColorStop(1, '#d98a2c');
+    g.fillStyle = bg;
+    g.beginPath();
+    g.moveTo(24, 0);
+    g.lineTo(8, -3.7);
+    g.lineTo(-5, -3.2);
+    g.lineTo(-14, 0);
+    g.lineTo(-5, 3.2);
+    g.lineTo(8, 3.7);
+    g.closePath();
+    g.fill();
+    g.strokeStyle = 'rgba(122,58,12,0.8)'; g.lineWidth = 1.1; g.stroke();
+
+    // 白热芯 + 三道能量刻线
+    g.strokeStyle = 'rgba(255,252,232,0.95)'; g.lineWidth = 1.4; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(-10, 0); g.lineTo(19, 0); g.stroke();
+    g.strokeStyle = 'rgba(255,240,200,0.55)'; g.lineWidth = 0.9;
+    for (var bk = 0; bk < 3; bk++) {
+      var bx = -8 + bk * 6;
+      g.beginPath(); g.moveTo(bx, -2.2); g.quadraticCurveTo(bx + 1.6, 0, bx, 2.2); g.stroke();
+    }
+
+    // 尖端高光
+    g.fillStyle = '#fffdf2';
+    g.beginPath(); g.arc(17, 0, 1.4, 0, D.TAU); g.fill();
+  }
+
   function drawShot(g, s) {
-    if (s.kind === 'arrow' && s.heavy) drawHeavyTrail(g, s);
+    if (s.kind === 'arrow' && s.snipe) drawSnipeTrail(g, s);
+    else if (s.kind === 'arrow' && s.heavy) drawHeavyTrail(g, s);
     g.save();
     g.translate(s.x, s.y);
     g.rotate(s.a);
     if (s.kind === 'arrow') {
-      if (s.heavy) {
+      if (s.snipe) {
+        drawSnipeShot(g, s);
+      } else if (s.heavy) {
         // 重击箭：炽金色能量箭（拖尾由 drawHeavyTrail 在世界坐标里画）
-        g.save();
-        g.shadowColor = 'rgba(255,150,50,0.95)'; g.shadowBlur = 9;
-        g.strokeStyle = '#7a3a12'; g.lineWidth = 4.6; g.lineCap = 'round';
-        g.beginPath(); g.moveTo(-12, 0); g.lineTo(11, 0); g.stroke();
-        g.strokeStyle = '#ffc257'; g.lineWidth = 2.9;
-        g.beginPath(); g.moveTo(-12, 0); g.lineTo(11, 0); g.stroke();
-        g.restore();
-        g.fillStyle = '#fff0c2';
-        g.beginPath(); g.moveTo(17.5, 0); g.lineTo(10, -4.4); g.lineTo(10, 4.4); g.fill();
-        g.fillStyle = '#ff9a3c';
-        g.beginPath(); g.moveTo(-12, 0); g.lineTo(-16.5, -3.6); g.lineTo(-16.5, 3.6); g.fill();
+        if (s.book) {
+          drawBookArrow(g);
+        } else {
+          g.save();
+          g.shadowColor = 'rgba(255,150,50,0.95)'; g.shadowBlur = 9;
+          g.strokeStyle = '#7a3a12'; g.lineWidth = 4.6; g.lineCap = 'round';
+          g.beginPath(); g.moveTo(-12, 0); g.lineTo(11, 0); g.stroke();
+          g.strokeStyle = '#ffc257'; g.lineWidth = 2.9;
+          g.beginPath(); g.moveTo(-12, 0); g.lineTo(11, 0); g.stroke();
+          g.restore();
+          g.fillStyle = '#fff0c2';
+          g.beginPath(); g.moveTo(17.5, 0); g.lineTo(10, -4.4); g.lineTo(10, 4.4); g.fill();
+          g.fillStyle = '#ff9a3c';
+          g.beginPath(); g.moveTo(-12, 0); g.lineTo(-16.5, -3.6); g.lineTo(-16.5, 3.6); g.fill();
+        }
       } else if (s.tint) {
         // 连射多出来的那一箭：金色发光，和普通箭区分开
         g.save();
@@ -1442,6 +2172,33 @@
         g.fillStyle = '#e8dcc0';
         g.beginPath(); g.moveTo(10, 0); g.lineTo(5, -2.5); g.lineTo(5, 2.5); g.fill();
       }
+    } else if (s.kind === 'axe') {
+      // 投掷战斧：旋转的斧头 + 速度残影（不再画成蓝白光球）
+      g.save();
+      g.rotate((frameT * 13) % D.TAU);
+      g.strokeStyle = 'rgba(200,220,255,0.26)'; g.lineWidth = 2;
+      g.beginPath(); g.arc(0, 0, 13, 0.5, 2.7); g.stroke();
+      // 斧柄
+      g.strokeStyle = '#6b4a2c'; g.lineWidth = 3.8; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(-11, 0); g.lineTo(9, 0); g.stroke();
+      g.strokeStyle = '#a67945'; g.lineWidth = 1.3;
+      g.beginPath(); g.moveTo(-10, -1); g.lineTo(8, -1); g.stroke();
+      // 斧刃
+      var ag = g.createLinearGradient(3, -10, 12, 10);
+      ag.addColorStop(0, '#f4f8ff'); ag.addColorStop(0.45, '#c2cede'); ag.addColorStop(1, '#7e8a9b');
+      g.fillStyle = ag;
+      g.beginPath();
+      g.moveTo(4, -6.2);
+      g.quadraticCurveTo(15.5, -9.4, 16.5, -0.6);
+      g.quadraticCurveTo(15.5, 7.4, 4, 7.0);
+      g.quadraticCurveTo(7.4, 0.2, 4, -6.2);
+      g.fill();
+      g.strokeStyle = '#4a5361'; g.lineWidth = 1.1; g.stroke();
+      g.fillStyle = '#f0c264';
+      g.beginPath(); g.arc(5.6, 0, 1.8, 0, D.TAU); g.fill();
+      g.fillStyle = '#5a6472';
+      g.beginPath(); g.moveTo(-12, -3.2); g.lineTo(-16.5, 0); g.lineTo(-12, 3.2); g.closePath(); g.fill();
+      g.restore();
     } else if (s.kind === 'enemy_arrow' || s.kind === 'bone') {
       g.fillStyle = s.kind === 'bone' ? '#cfd8c8' : '#c9b8a0';
       g.fillRect(-7, -1.5, 14, 3);

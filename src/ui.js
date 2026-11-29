@@ -84,17 +84,22 @@
     bits.push('冷却 ' + sk.cd + 's');
     return bits.join(' · ');
   }
-  function skillTipHtml(sk, lv) {
+  function skNextChanges(sk, lv) {
     var a = skStats(sk, lv), b = skStats(sk, lv + 1), map = {};
     b.forEach(function (x) { map[x[0]] = x[1]; });
     var lines = [];
     a.forEach(function (x) {
       var nx = map[x[0]];
-      if (nx != null && nx !== x[1]) lines.push(x[0] + ' ' + x[1] + ' → <b>' + nx + '</b>');
+      if (nx != null && nx !== x[1]) lines.push({ label: x[0], from: x[1], to: nx });
     });
-    if (!lines.length) lines.push('数值不变（只提升等级）');
+    return lines;
+  }
+  function skillTipHtml(sk, lv) {
+    var lines = skNextChanges(sk, lv);
     return '<b>' + sk.name + ' · Lv.' + lv + ' → Lv.' + (lv + 1) + '</b>' +
-      lines.map(function (x) { return '<span>' + x + '</span>'; }).join('') +
+      (lines.length
+        ? lines.map(function (x) { return '<span>' + x.label + ' ' + x.from + ' → <b>' + x.to + '</b></span>'; }).join('')
+        : '<span>数值不变（只提升等级）</span>') +
       '<span class="tip-cost">升级花费 ' + D.skillUpCost(lv) + ' 金</span>';
   }
   function ensureTip() { if (!tipEl) tipEl = $('tip'); return tipEl; }
@@ -113,6 +118,13 @@
     t.style.top = Math.max(8, Math.min(window.innerHeight - h - 10, y + 14)) + 'px';
   }
   function hideTip() { var t = ensureTip(); if (t) t.classList.add('hidden'); }
+  function bindTip(node, html) {
+    node.addEventListener('mouseenter', function (ev) {
+      showTip(typeof html === 'function' ? html() : html, ev.clientX, ev.clientY);
+    });
+    node.addEventListener('mousemove', function (ev) { moveTip(ev.clientX, ev.clientY); });
+    node.addEventListener('mouseleave', hideTip);
+  }
 
   /* ---------------- 初始化 ---------------- */
   D.UI = {
@@ -132,7 +144,11 @@
     showTitle: showTitle,
     showStats: showStats,
     showSkills: showSkills,
-    showBestiary: showBestiary
+    showBestiary: showBestiary,
+    showBuild: showBuild,
+    showDevLock: openDevLock,
+    showDev: showDev,
+    showInterlude: showInterlude
   };
 
   function boot() {
@@ -144,13 +160,14 @@
     resize();
     window.addEventListener('resize', resize);
 
-    ['title', 'select', 'map', 'shop', 'event', 'eventresult', 'loot', 'levelup', 'pause', 'dead', 'clear', 'help', 'saves', 'skills', 'stats', 'bestiary'].forEach(function (n) {
+    ['title', 'select', 'map', 'shop', 'event', 'eventresult', 'loot', 'levelup', 'build', 'interlude', 'pause', 'dead', 'clear', 'help', 'saves', 'skills', 'stats', 'bestiary', 'devlock', 'dev'].forEach(function (n) {
       screens[n] = $('scr-' + n);
     });
     els.toast = $('toast');
     els.hud = $('hud');
 
     bindInput();
+    bindDev();
     paintClassCards();
     refreshTitle();
     show('title');
@@ -257,26 +274,27 @@
   var statsBack = 'play';
 
   function statRows() {
-    var run = G.run, st = run.stats, p = G.player;
+    var run = G.run, st = G.stats(), p = G.player;
     return [
-      ['生命', Math.round(p.hp) + ' / ' + Math.round(p.hpMax)],
-      ['攻击', Math.round(st.atk)],
-      ['法强', Math.round(st.ap || 0)],
-      ['防御', Math.round(st.def || 0)],
-      ['暴击率', Math.round((st.crit || 0) * 100) + '%'],
-      ['暴击伤害', Math.round((st.critDmg || 1.5) * 100) + '%'],
-      ['移速', Math.round(st.spd)],
-      ['冷却缩减', Math.round((st.cdrPct || 0) * 100) + '%'],
-      ['普攻加成', Math.round((st.basicBonus || 0) * 100) + '%'],
-      ['普攻吸血', Math.round((st.basicLifesteal || 0) * 100) + '%'],
-      ['技能伤害', Math.round((st.skillDmgPct || 0) * 100) + '%'],
-      ['金币', run.gold]
+      ['生命', Math.round(p.hp) + ' / ' + Math.round(p.hpMax), '本局的生命上限。生命归零时下潜结束。'],
+      ['攻击', Math.round(st.atk), '普攻与技能的基础伤害。最终伤害 ≈ 攻击 × 倍率 − 敌人防御。'],
+      ['法强', Math.round(st.ap || 0), '法师技能的法术强度加成；对物理职业没有收益。'],
+      ['防御', Math.round(st.def || 0), '按“攻击 − 防御”减免伤害，每次至少受到 1 点。'],
+      ['暴击率', Math.round((st.crit || 0) * 100) + '%', '普攻与技能命中时触发暴击的概率。'],
+      ['暴击伤害', Math.round((st.critDmg || 1.5) * 100) + '%', '暴击时造成的伤害倍率。'],
+      ['移速', Math.round(st.spd), '每秒移动的像素距离；冲刺与减速会临时改变它。'],
+      ['冷却缩减', Math.round((st.cdrPct || 0) * 100) + '%', '缩短 Q / E / R 的冷却时间。'],
+      ['普攻加成', Math.round((st.basicBonus || 0) * 100) + '%', '只作用于普通攻击的额外伤害。'],
+      ['普攻吸血', Math.round((st.basicLifesteal || 0) * 100) + '%', '普攻造成伤害时，按比例回复生命。'],
+      ['技能伤害', Math.round((st.skillDmgPct || 0) * 100) + '%', '只作用于 Q / E / R 的额外伤害。'],
+      ['金币', run.gold, '在商人处购买装备、药水与技能书。']
     ];
   }
 
   function pauseForPanel(from) { if (from === 'play' && G.state === 'play') G.state = 'pause'; }
   function closePanel(back) {
     if (back === 'play' && G && G.run) { G.state = 'play'; show('play'); }
+    else if (back === 'interlude' && G && G.run) { G.state = 'interlude'; showInterlude(); }
     else show(back || 'title');
   }
 
@@ -293,6 +311,7 @@
     statRows().forEach(function (r) {
       var b = el('div', 'st-cell');
       b.innerHTML = '<i>' + r[0] + '</i><b>' + r[1] + '</b>';
+      if (r[2]) bindTip(b, '<b>' + r[0] + '</b><span>' + r[2] + '</span>');
       g.appendChild(b);
     });
 
@@ -303,6 +322,8 @@
       var pips = '';
       for (var i = 0; i < 3; i++) pips += '<i class="' + (i < lv ? 'on' : '') + '"></i>';
       row.innerHTML = '<div class="st-tname"><b>' + t.name + '</b><span class="pips">' + pips + '</span></div><p>' + t.desc + '</p>';
+      bindTip(row, '<b>' + t.name + ' · ' + lv + ' / 3</b><span>' + t.desc + '</span>' +
+        (lv < 3 ? '<span class="tip-cost">还可投入 ' + (3 - lv) + ' 点</span>' : '<span class="tip-cost">已满级</span>'));
       tl.appendChild(row);
     });
 
@@ -311,7 +332,9 @@
       var b2 = el('div', 'st-book' + (run.books[j] ? '' : ' empty'));
       if (run.books[j]) {
         var bd = D2.BOOK_MAP[run.books[j].id];
-        b2.innerHTML = '<i>书</i><b>' + (bd ? bd.name : run.books[j].id) + '</b><span>Lv.' + run.books[j].lvl + '</span>';
+        var blv = run.books[j].lvl;
+        b2.innerHTML = '<i>书</i><b>' + (bd ? bd.name : run.books[j].id) + '</b><span>Lv.' + blv + '</span>';
+        if (bd) bindTip(b2, '<b>' + bd.name + ' · Lv.' + blv + ' / 4</b><span>' + bd.desc + '</span><span class="tip-cost">当前档位：' + blv + '</span>');
       } else b2.innerHTML = '<i>书</i><b>空槽</b><span>—</span>';
       bk.appendChild(b2);
     }
@@ -322,6 +345,7 @@
       var row = el('div', 'st-eq' + (it ? '' : ' empty'));
       row.innerHTML = '<i>' + (D2.SLOT_NAME[slot] || slot) + '</i><b>' + (it ? it.name : '空') + '</b>' +
         '<span>' + (it ? ('T' + it.tier + ' · ' + itemStats(it)) : '—') + '</span>';
+      if (it) bindTip(row, '<b>' + it.name + '</b><span>' + (D2.SLOT_NAME[slot] || slot) + ' · T' + it.tier + '</span><span>' + itemStats(it) + '</span>');
       eq.appendChild(row);
     });
 
@@ -372,6 +396,8 @@
     $('map-gold').textContent = run.gold;
     $('map-hp').textContent = num(run.hp) + ' / ' + num(st.hpMax);
     $('map-lv').textContent = 'Lv.' + run.level;
+    if ($('map-tp')) $('map-tp').textContent = run.talentPoints || 0;
+    if ($('map-sp')) $('map-sp').textContent = run.skillPoints || 0;
     var books = $('map-books');
     books.innerHTML = '';
     for (var i = 0; i < 5; i++) {
@@ -396,6 +422,79 @@
     });
   }
 
+  /* ---------------- 角色强化（v0.3 天赋树） ---------------- */
+  var buildBack = 'map';
+
+  function showBuild(from) {
+    buildBack = from || 'map';
+    pauseForPanel(buildBack);
+    renderBuild();
+    show('build');
+  }
+
+  function nodeRow(node, run, cls) {
+    var lv = D.levelOf(run, node.id);
+    var err = D.spendError(run, node);
+    var cost = D.nodeCost(node, lv);
+    var row = el('button', 'tnode' + (lv > 0 ? ' on' : '') + (lv >= node.max ? ' maxed' : '') + (err ? ' locked' : ''));
+    row.setAttribute('data-node', node.id);
+    row.innerHTML = '<span class="tn-name">' + node.name + '</span>' +
+      '<span class="tn-lv">' + lv + '/' + node.max + '</span>' +
+      '<span class="tn-desc">' + node.desc + '</span>' +
+      '<span class="tn-cost">' + (lv >= node.max ? '已满' : (err || '● ' + cost)) + '</span>';
+    return row;
+  }
+
+  function renderBuild() {
+    var run = G.run, cls = run.cls, tree = D.treeOf(cls);
+    $('bd-sub').textContent = (D.CLASSES[cls].name || '') + ' · Lv.' + run.level +
+      ' · 已用 ' + D.totalSpent(run, cls) + ' / 48 点';
+    $('bd-tp').textContent = run.talentPoints || 0;
+    $('bd-sp').textContent = run.skillPoints || 0;
+    var box = $('bd-tree');
+    box.innerHTML = '';
+    tree.branches.forEach(function (b) {
+      var col = el('div', 'tree-col');
+      var head = el('div', 'tree-head');
+      head.style.borderColor = b.color;
+      head.innerHTML = '<b>' + b.name + '</b><span>' + D.branchSpent(run, cls, b.id) + ' 点</span>';
+      col.appendChild(head);
+      b.nodes.forEach(function (n) { col.appendChild(nodeRow(n, run, cls)); });
+      col.appendChild(nodeRow(b.big, run, cls));
+      box.appendChild(col);
+    });
+    var cross = el('div', 'tree-cross');
+    var ch = el('div', 'tree-head');
+    ch.innerHTML = '<b>交叉</b><span>相邻两叉各 6 点</span>';
+    cross.appendChild(ch);
+    tree.cross.forEach(function (n) { cross.appendChild(nodeRow(n, run, cls)); });
+    box.appendChild(cross);
+
+    var st = run.stats;
+    $('bd-side').innerHTML =
+      '<div class="bs-row"><span>攻击</span><b>' + num(st.atk) + '</b></div>' +
+      '<div class="bs-row"><span>法强</span><b>' + num(st.ap) + '</b></div>' +
+      '<div class="bs-row"><span>防御</span><b>' + num(st.def) + '</b></div>' +
+      '<div class="bs-row"><span>生命</span><b>' + num(st.hpMax) + '</b></div>' +
+      '<div class="bs-row"><span>暴击</span><b>' + Math.round(st.crit * 100) + '%</b></div>' +
+      '<div class="bs-row"><span>攻速</span><b>+' + Math.round((st.atkSpdPct || 0) * 100) + '%</b></div>' +
+      '<p class="bs-hint">点击节点 +1 级；Shift+点击一次加满。<br>大天赋需本叉 6 点，交叉需相邻两叉各 6 点。</p>';
+
+    Array.prototype.forEach.call(box.querySelectorAll('[data-node]'), function (row) {
+      row.onclick = function (ev) {
+        var node = D.TREE_MAP[row.getAttribute('data-node')];
+        var guard = 0, err = null;
+        do {
+          err = D.spendTP(run, node);
+          guard++;
+        } while (!err && ev.shiftKey && guard < 12);
+        if (err && guard === 1) D.UI.toast(err);
+        renderBuild();
+        if ($('map-tp')) $('map-tp').textContent = run.talentPoints || 0;
+      };
+    });
+  }
+
   /* ---------------- 商店 ---------------- */
   /* ---------------- 技能面板 ---------------- */
   var skillsBack = 'map';
@@ -411,71 +510,230 @@
     if (sk.count && sk.count > 1) bits.push('数量 +' + Math.floor(g / 2));
     return bits.join(' · ');
   }
+  var skSel = null, skGrp = 'all', skQ = '', skWired = false;
+  var SK_MODE = { self: '自身', cone: '扇形', dir: '方向', point: '落点', lock: '锁定', cast: '吟唱', ground: '落点' };
+  function skEquipSlot(run, id) {
+    if (run.loadout.q === id) return 'Q';
+    if (run.loadout.e === id) return 'E';
+    if (run.loadout.f === id) return 'F';
+    if (run.loadout.r === id) return 'R';
+    return null;
+  }
+  // 技能图标：按类型 + 个别技能给不同的字形，槽位不再只有文字
+  var SK_ICON = {
+    nova: '✳', arc: '⚔', dash: '»', buff: '✦', shield: '◈', dot: '☄', shot: '➶',
+    trap: '◎', chain: '⚡', meteor: '☄', beam: '⌁', zone: '◉', rain: '☂',
+    summon: '❖', blink: '✧', mark: '◈', stance: '⛨', stop: '◷', channel: '✹',
+    icefall: '❄', execute: '⚔', ult: '★'
+  };
+  function skIcon(sk) {
+    if (!sk) return '·';
+    if (sk.id === 'w_soulcut') return '☠';
+    if (sk.id === 'w_axe') return '⚒';
+    if (sk.id === 'r_snipe') return '➵';
+    if (sk.id === 'm_ray') return '⌁';
+    if (sk.id === 'm_blizzard') return '✻';
+    if (sk.id === 'm_stop') return '◷';
+    if (sk.id === 'w_avatar') return '✧';
+    if (sk.id === 'w_laststand') return '✚';
+    if (sk.id === 'w_storm') return '✺';
+    if (sk.id === 'r_volley') return '☂';
+    if (sk.id === 'r_clone') return '❖';
+    if (sk.id === 'r_hunt') return '☾';
+    if (sk.id === 'm_resonance') return '✦';
+    return SK_ICON[sk.type] || (sk.slot === 'ult' ? '★' : '·');
+  }
+  function skMatch(run, sk) {
+    if (skGrp === 'small' && sk.slot === 'ult') return false;
+    if (skGrp === 'ult' && sk.slot !== 'ult') return false;
+    if (skGrp === 'equipped' && !skEquipSlot(run, sk.id)) return false;
+    if (skGrp === 'upgradable' && (!run.unlocked[sk.id] || (run.skillLv[sk.id] || 0) >= 5)) return false;
+    if (skQ) {
+      var hay = (sk.name + ' ' + (sk.desc || '')).toLowerCase();
+      if (hay.indexOf(skQ) < 0) return false;
+    }
+    return true;
+  }
+  function skFiltered(run) {
+    return D.skillsOf(run.cls).filter(function (sk) { return skMatch(run, sk); });
+  }
+  function wireSkills() {
+    if (skWired) return;
+    skWired = true;
+    var tabs = $('sk-tabs');
+    if (tabs) tabs.addEventListener('click', function (ev) {
+      var b = ev.target.closest ? ev.target.closest('button[data-grp]') : null;
+      if (!b) return;
+      skGrp = b.getAttribute('data-grp');
+      Array.prototype.forEach.call(tabs.querySelectorAll('button'), function (x) {
+        x.classList.toggle('on', x === b);
+      });
+      if (G.run) renderSkillViews(G.run);
+    });
+    var q = $('sk-search');
+    if (q) q.addEventListener('input', function () {
+      skQ = (q.value || '').trim().toLowerCase();
+      if (G.run) renderSkillViews(G.run);
+    });
+  }
+  function renderSkillNav(run, list) {
+    var nav = $('sk-list');
+    if (!nav) return;
+    var sc = nav.scrollTop;
+    nav.innerHTML = '';
+    if (!list.length) {
+      var empty = el('div', 'sk-empty');
+      empty.textContent = skQ ? '没有匹配「' + skQ + '」的技能' : '这里还没有技能';
+      nav.appendChild(empty);
+      nav.scrollTop = 0;
+      return;
+    }
+    var groups = [];
+    if (skGrp === 'small') groups.push(['小技能', list]);
+    else if (skGrp === 'ult') groups.push(['大招', list]);
+    else {
+      var small = list.filter(function (s) { return s.slot !== 'ult'; });
+      var ult = list.filter(function (s) { return s.slot === 'ult'; });
+      if (small.length) groups.push(['小技能', small]);
+      if (ult.length) groups.push(['大招', ult]);
+    }
+    groups.forEach(function (g) {
+      var h = el('div', 'sk-group');
+      h.textContent = g[0] + ' · ' + g[1].length;
+      nav.appendChild(h);
+      g[1].forEach(function (sk) {
+        var unlocked = !!run.unlocked[sk.id], lv = run.skillLv[sk.id] || 0;
+        var eq = skEquipSlot(run, sk.id);
+        var canUp = unlocked && lv < 5;
+        var b = el('button', 'sk-item' + (skSel === sk.id ? ' on' : '') + (unlocked ? '' : ' locked'));
+        b.type = 'button';
+        b.innerHTML = '<i class="sk-li">' + skIcon(sk) + '</i><b>' + sk.name + '</b>' +
+          (sk.slot === 'ult' ? '<em class="sk-ult-tag">大招</em>' : '') +
+          (eq ? '<em class="sk-badge">' + eq + '</em>' : '') +
+          (canUp ? '<i class="sk-dot" title="可升级"></i>' : '') +
+          '<span class="sk-lv' + (unlocked ? '' : ' dim') + '">' + (unlocked ? 'Lv.' + lv : '未激活') + '</span>';
+        b.addEventListener('click', function () {
+          skSel = sk.id;
+          renderSkillViews(run);
+        });
+        nav.appendChild(b);
+      });
+    });
+    nav.scrollTop = sc;
+  }
+  function renderSkillDetail(run, list) {
+    var box = $('sk-detail');
+    if (!box) return;
+    var sk = list.filter(function (s) { return s.id === skSel; })[0];
+    if (!sk) {
+      sk = list.filter(function (s) { return s.id === run.loadout.q; })[0] || list[0];
+    }
+    if (!sk) {
+      box.innerHTML = '<div class="sk-empty">没有可显示的技能。<br>清空筛选或搜索后再试。</div>';
+      return;
+    }
+    skSel = sk.id;
+    var unlocked = !!run.unlocked[sk.id], lv = run.skillLv[sk.id] || 0;
+    var showLv = Math.max(1, lv);
+    var eq = skEquipSlot(run, sk.id);
+    var chips = skStats(sk, showLv).map(function (x) {
+      return '<span class="sk-chip">' + x[0] + ' <b>' + x[1] + '</b></span>';
+    });
+    chips.push('<span class="sk-chip">资源 <b>' + (sk.hpCost ? Math.round(sk.hpCost * 100) + '% 生命' : sk.cost) + '</b></span>');
+    chips.push('<span class="sk-chip">冷却 <b>' + sk.cd + 's</b></span>');
+    var next = '';
+    var unlockCost = D.SKILL_COST[sk.slot] || 3;
+    if (!unlocked) {
+      next = '<div class="sk-next"><b>尚未激活</b><span>消耗 ' + unlockCost + ' 点技能点激活，之后可装配到 ' +
+        (sk.slot === 'ult' ? 'R' : 'Q / E / F') + '，并用金币升到 Lv.5。</span>' +
+        (run.skillPoints < unlockCost ? '<span class="sk-next-warn">技能点不足：当前 ' + run.skillPoints + ' / 需要 ' + unlockCost + '</span>' : '') + '</div>';
+    } else if (lv < 5) {
+      var changes = skNextChanges(sk, lv);
+      next = '<div class="sk-next"><b>下一级预览 · Lv.' + lv + ' → Lv.' + (lv + 1) + '</b>' +
+        (changes.length
+          ? changes.map(function (x) {
+            return '<span>' + x.label + ' <b>' + x.from + '</b> → <em>' + x.to + '</em></span>';
+          }).join('')
+          : '<span>数值不变，只提升等级。</span>') +
+        '<span class="sk-next-cost">升级花费 ' + D.skillUpCost(lv) + ' 金</span></div>';
+    } else {
+      next = '<div class="sk-next"><b>已满级 · Lv.5</b><span>该技能已达到当前上限。</span></div>';
+    }
+    var acts = '<div class="sk-dacts">';
+    if (!unlocked) {
+      acts += '<button class="mini-btn primary" id="sk-act-unlock"' + (run.skillPoints < unlockCost ? ' disabled' : '') + '>激活 · ' + unlockCost + ' 技能点</button>';
+    } else {
+      var slots = sk.slot === 'ult' ? ['r'] : ['q', 'e', 'f'];
+      slots.forEach(function (slot) {
+        var on = eq === slot.toUpperCase();
+        acts += '<button class="mini-btn' + (on ? ' on' : '') + '" data-equip="' + slot + '">' +
+          (on ? '已装 ' + slot.toUpperCase() : '装 ' + slot.toUpperCase()) + '</button>';
+      });
+      if (lv >= 5) acts += '<button class="mini-btn gold disabled" disabled>满级</button>';
+      else acts += '<button class="mini-btn gold' + (run.gold < D.skillUpCost(lv) ? ' disabled' : '') +
+        '" id="sk-act-up">升级 · ' + D.skillUpCost(lv) + ' 金</button>';
+    }
+    acts += '</div>';
+    box.innerHTML =
+      '<div class="sk-dhead"><div><h3>' + sk.name + '</h3><p class="sk-dsub">' +
+      (sk.slot === 'ult' ? '大招' : '小技能') + ' · ' + (SK_MODE[sk.mode] || sk.mode || '施放') +
+      (eq ? ' · 已装配 ' + eq : '') + '</p></div><div class="sk-dlv">Lv.<b>' +
+      (unlocked ? lv : '—') + '</b><span> / 5</span></div></div>' +
+      '<p class="sk-desc">' + sk.desc + '</p>' +
+      '<div class="sk-chips">' + chips.join('') + '</div>' +
+      next + acts;
+    var u = $('sk-act-unlock');
+    if (u) u.addEventListener('click', function () {
+      var e = D.unlockSkill(run, sk.id);
+      toast(e || ('已激活 ' + sk.name));
+      if (!e) showSkills(skillsBack);
+    });
+    Array.prototype.forEach.call(box.querySelectorAll('[data-equip]'), function (b) {
+      b.addEventListener('click', function () {
+        var slot = b.getAttribute('data-equip');
+        var e = D.equipSkill(run, slot, sk.id);
+        toast(e || ('已装配 ' + sk.name + ' 到 ' + slot.toUpperCase()));
+        if (!e) showSkills(skillsBack);
+      });
+    });
+    var up = $('sk-act-up');
+    if (up) {
+      bindTip(up, skillTipHtml(sk, lv));
+      up.addEventListener('click', function () {
+        hideTip();
+        var e = D.upgradeSkill(run, sk.id);
+        toast(e || (sk.name + ' → Lv.' + run.skillLv[sk.id]));
+        if (!e) showSkills(skillsBack);
+      });
+    }
+  }
+  function renderSkillViews(run) {
+    var list = skFiltered(run);
+    renderSkillNav(run, list);
+    renderSkillDetail(run, list);
+  }
   function showSkills(from) {
     skillsBack = from || 'map';
     pauseForPanel(skillsBack);
     var run = G.run;
     if (!run) return;
+    wireSkills();
     $('sk-gold').textContent = run.gold;
     $('sk-points').textContent = run.skillPoints;
     var lo = $('sk-loadout');
     lo.innerHTML = '';
-    ['q', 'e', 'r'].forEach(function (slot) {
+    ['q', 'e', 'f', 'r'].forEach(function (slot) {
       var id = run.loadout[slot], def = id ? D.SKILL_MAP[id] : null;
       var b = el('div', 'lo-slot' + (def ? '' : ' empty'));
-      b.innerHTML = '<i>' + slot.toUpperCase() + '</i><b>' + (def ? def.name : '空') + '</b>' +
+      b.innerHTML = '<i>' + slot.toUpperCase() + '</i><b>' + (def ? skIcon(def) + ' ' + def.name : '空') + '</b>' +
         (def ? '<span>Lv.' + (run.skillLv[id] || 1) + '</span>' : '');
       lo.appendChild(b);
     });
-
-    var list = $('sk-list');
-    list.innerHTML = '';
-    var skills = D.skillsOf(run.cls).slice();
-    skills.sort(function (a, b) { return (a.slot === b.slot) ? 0 : (a.slot === 'ult' ? 1 : -1); });
-    skills.forEach(function (sk) {
-      var unlocked = !!run.unlocked[sk.id], lv = run.skillLv[sk.id] || 0;
-      var row = el('div', 'skill-row' + (unlocked ? ' on' : ' locked'));
-      var slotTag = sk.slot === 'ult' ? '<em class="sk-ult">大招</em>' : '<em>小技能</em>';
-      var equipped = run.loadout.q === sk.id ? 'Q' : (run.loadout.e === sk.id ? 'E' : (run.loadout.r === sk.id ? 'R' : null));
-      row.innerHTML = '<div class="sk-main"><div class="sk-name"><b>' + sk.name + '</b>' + slotTag +
-        (unlocked ? '<span class="sk-lv">Lv.' + lv + ' / 5</span>' : '<span class="sk-lv dim">未激活</span>') + '</div>' +
-        '<p>' + sk.desc + '</p>' +
-        '<span class="sk-info">' + sk.cost + ' 资源 · 冷却 ' + sk.cd + 's</span>' +
-        '<span class="sk-stats">Lv.' + Math.max(1, lv) + '：' + skStatLine(sk, Math.max(1, lv)) + '</span>' +
-        (unlocked && lv > 1 ? '<span class="sk-grow">等级加成：' + skillGrowth(sk, lv) + '</span>' : '') + '</div>';
-      var acts = el('div', 'sk-acts');
-      if (!unlocked) {
-        var b1 = el('button', 'mini-btn primary');
-        b1.textContent = '激活 · 1 点';
-        if (run.skillPoints <= 0) b1.classList.add('disabled');
-        b1.onclick = function () { var e = D.unlockSkill(run, sk.id); toast(e || ('已激活 ' + sk.name)); if (!e) showSkills(skillsBack); };
-        acts.appendChild(b1);
-      } else {
-        var slots = sk.slot === 'ult' ? ['r'] : ['q', 'e'];
-        slots.forEach(function (slot) {
-          var b2 = el('button', 'mini-btn' + (equipped === slot.toUpperCase() ? ' on' : ''));
-          b2.textContent = equipped === slot.toUpperCase() ? ('已装 ' + slot.toUpperCase()) : ('装 ' + slot.toUpperCase());
-          b2.onclick = function () { var e = D.equipSkill(run, slot, sk.id); toast(e || ('已装配 ' + sk.name + ' 到 ' + slot.toUpperCase())); if (!e) showSkills(skillsBack); };
-          acts.appendChild(b2);
-        });
-        var up = el('button', 'mini-btn gold');
-        if (lv >= 5) { up.textContent = '满级'; up.classList.add('disabled'); }
-        else {
-          up.textContent = '升级 · ' + D.skillUpCost(lv) + ' 金';
-          if (run.gold < D.skillUpCost(lv)) up.classList.add('disabled');
-          up.addEventListener('mouseenter', function (ev) { showTip(skillTipHtml(sk, lv), ev.clientX, ev.clientY); });
-          up.addEventListener('mousemove', function (ev) { moveTip(ev.clientX, ev.clientY); });
-          up.addEventListener('mouseleave', hideTip);
-        }
-        up.onclick = function () { hideTip(); var e = D.upgradeSkill(run, sk.id); toast(e || (sk.name + ' → Lv.' + run.skillLv[sk.id])); if (!e) showSkills(skillsBack); };
-        acts.appendChild(up);
-      }
-      row.appendChild(acts);
-      list.appendChild(row);
-    });
+    renderSkillViews(run);
     renderHud();
     show('skills');
   }
+
 
   var bestiaryBack = 'pause';
   function showBestiary(from) {
@@ -572,6 +830,22 @@
       G.state = 'loot';
       showLoot();
     };
+    var hb = $('shop-handbook');
+    if (hb) {
+      var hbPrice = shop.handbookPrice || D.handbookCost(run);
+      var hbLeft = shop.handbookLeft != null ? shop.handbookLeft : D.handbookLeft(run);
+      var hbLimit = D.handbookLimit(run);
+      var hbOk = hbLeft > 0 && run.gold >= hbPrice;
+      hb.classList.toggle('disabled', !hbOk);
+      hb.innerHTML = '<b>战术手册</b><span>立刻获得 1 技能点（本层 ' + (hbLimit === Infinity ? '不限' : ('限 ' + hbLimit + ' 次')) +
+        '，剩余 ' + (hbLeft === Infinity ? '∞' : hbLeft) + '）</span><i>' + (hbLeft > 0 ? hbPrice + ' 金' : '本层已购完') + '</i>';
+      hb.onclick = function () {
+        var e = D.buyHandbook(run);
+        if (e) { toast(e); return; }
+        toast('技能点 +1');
+        showShop();
+      };
+    }
     show('shop');
   }
 
@@ -772,6 +1046,33 @@
   }
 
   /* ---------------- HUD ---------------- */
+  var legendSig = '';
+  function renderEliteLegend() {
+    var box = $('elite-legend'), body = $('el-body');
+    if (!box || !body) return;
+    var list = (G.enemies || []).filter(function (e) { return !e.dead && e.elite; });
+    if (!list.length) { box.classList.add('hidden'); legendSig = ''; return; }
+    var affs = {}, acts = {};
+    list.forEach(function (e) {
+      (e.affix || []).forEach(function (a) { affs[a] = 1; });
+      if (e.eliteAct) acts[e.eliteAct] = 1;
+    });
+    var sig = Object.keys(affs).join(',') + '|' + Object.keys(acts).join(',');
+    box.classList.remove('hidden');
+    if (sig === legendSig) return;
+    legendSig = sig;
+    var html = '';
+    Object.keys(affs).forEach(function (a) {
+      var d = D.AFFIX_MAP[a]; if (!d) return;
+      html += '<div class="el-row"><i style="background:' + d.color + '"></i><b>' + d.name + '</b><span>' + d.desc + '</span></div>';
+    });
+    Object.keys(acts).forEach(function (a) {
+      var d = D.ELITE_ACT_MAP[a]; if (!d) return;
+      html += '<div class="el-row act"><i></i><b>' + d.name + '</b><span>' + d.desc + '</span></div>';
+    });
+    body.innerHTML = html;
+  }
+
   function renderHud() {
     var run = G.run, p = G.player, st = run.stats;
     if (!run || !p) return;
@@ -795,6 +1096,7 @@
     $('lv-text').textContent = 'Lv.' + run.level;
     $('floor-text').textContent = '第 ' + run.layer + ' 层 · ' + (run.stage + 1) + ' / ' + D.stagesInLayer(run.layer);
     $('gold-text').textContent = run.gold;
+    renderEliteLegend();
     var pt = $('pt-badge');
     if (pt) {
       pt.classList.toggle('hidden', !(run.skillPoints > 0));
@@ -817,13 +1119,15 @@
     } else bb.classList.add('hidden');
 
     // 技能槽
-    ['q', 'e', 'r'].forEach(function (slot) {
+    ['q', 'e', 'f', 'r'].forEach(function (slot) {
       var id = run.loadout[slot];
       var box = $('slot-' + slot);
       if (!box) return;
       var sk = D.SKILL_MAP[id];
       box.classList.toggle('empty', !sk);
       box.querySelector('.sk-name').textContent = sk ? sk.name : '—';
+      var ico = box.querySelector('.sk-ico');
+      if (ico) ico.textContent = skIcon(sk);
       var cd = G.cds[id] || 0;
       var total = sk ? sk.cd * (1 - (st.cdrPct || 0)) : 1;
       var costEl = $('cost-' + slot);
@@ -856,7 +1160,7 @@
       });
       if (p.channel) chips.push(chip('吟唱·' + p.channel.s.name, Math.max(0, p.channel.dur - p.channel.t).toFixed(1) + 's', '#ff9a3c',
         (1 - p.channel.t / p.channel.dur) * 100));
-      if (p.charging) chips.push(chip('蓄力', Math.floor(p.charge * 100) + '%', '#ffd479', p.charge / 0.45 * 100));
+
       if (G.run.flags.every4shot) {
         var c4 = (p.comboCount || 0) % 4;
         chips.push(chip('连射', c4 + '/4', '#ffd479', c4 / 4 * 100));
@@ -900,14 +1204,167 @@
   }
 
   /* ---------------- 输入 ---------------- */
+  var ilPick = 0;
+  function showInterlude() {
+    var run = G.run, st = D.currentStage(run);
+    if (!st) { try { D.genLayer(run); } catch (e) {} st = D.currentStage(run); }
+    G.state = 'interlude';
+    $('il-title').textContent = '第 ' + run.layer + ' 层 · 第 ' + (run.stage + 1) + ' 间';
+    $('il-sub').textContent = LAYER_NAMES[run.layer - 1] + ' · 共 ' + D.stagesInLayer(run.layer) + ' 间';
+    $('il-gold').textContent = run.gold;
+    $('il-hp').textContent = Math.round(run.hp) + ' / ' + Math.round(run.stats.hpMax);
+    $('il-lv').textContent = 'Lv.' + run.level;
+    $('il-tp').textContent = run.talentPoints || 0;
+    $('il-sp').textContent = run.skillPoints || 0;
+    var books = $('il-books'); books.innerHTML = '';
+    (run.books || []).slice(0, 5).forEach(function (b) {
+      var it = D.BOOK_MAP[b.id]; if (!it) return;
+      var s = el('span', 'mini-slot on'); s.textContent = it.name; books.appendChild(s);
+    });
+    if (!books.children.length) { var s2 = el('span', 'mini-slot'); s2.textContent = '无'; books.appendChild(s2); }
+    var last = run.lastStage || null;
+    $('il-last').textContent = last ? ('上一间：' + (last.type || '战斗') + ' ✓　击杀 ' + (last.kills || 0) + '　用时 ' + (last.time || '0:00')) : '准备进入下一间。';
+    var box = $('il-doors'); box.innerHTML = '';
+    if (st) {
+      st.doors.forEach(function (door, i) {
+        var info = DOOR_INFO[door.type] || DOOR_INFO.battle;
+        var b = el('button', 'door' + (i === ilPick ? ' picked' : ''));
+        b.style.borderColor = info.color + '55';
+        b.innerHTML = '<span class="door-icon" style="color:' + info.color + '">' + info.icon + '</span>' +
+          '<span class="door-name">门 ' + 'ABC'[i] + ' · ' + info.name + '</span>' +
+          '<span class="door-desc">' + info.desc + '</span>';
+        b.onclick = function () { ilPick = i; showInterlude(); };
+        box.appendChild(b);
+      });
+    }
+    show('interlude');
+  }
+  function interludeNext() {
+    var run = G.run, st = D.currentStage(run);
+    if (!st || !st.doors || !st.doors[ilPick]) return;
+    G.chooseDoor(ilPick);
+  }
+  function interludeHome() {
+    if (!G.run) { show('title'); return; }
+    D.saveRun(G.run);
+    G.exitToTitle();
+  }
+
+
+  /* ---------------- 开发者面板 ---------------- */
+  var DEV_PASS = 'develop';
+  var devBack = 'title', devHoldT = null;
+
+  function openDevLock() {
+    if (cur === 'devlock' || cur === 'dev') return;
+    if (G) { G.cheatNocd = false; G.cheatNores = false; }
+    var _w = $('dev-warn'), _pw = $('dev-pass-wrap');
+    if (_w) _w.classList.remove('hidden');
+    if (_pw) _pw.classList.add('hidden');
+    devBack = (G && G.state === 'play') ? 'play' : (G && G.state === 'pause' ? 'pause' : 'title');
+    if (G && G.state === 'play') G.state = 'pause';
+    var inp = $('dev-pass'), hint = $('dev-hint');
+    if (inp) inp.value = '';
+    if (hint) hint.textContent = '';
+    show('devlock');
+    if (inp) setTimeout(function () { try { inp.focus(); } catch (e) {} }, 30);
+  }
+
+  function closeDevLock() {
+    if (devBack === 'play' && G && G.run) { G.state = 'play'; show('play'); }
+    else if (devBack === 'pause' && G && G.run) { G.state = 'pause'; showPause(); }
+    else show('title');
+  }
+
+  function devStatus() {
+    var el = $('dev-stats');
+    if (!el) return;
+    if (!G || !G.run) { el.textContent = '当前没有进行中的下潜：先开始一局，再加资源。'; return; }
+    el.innerHTML = '技能点 <b>' + G.run.skillPoints + '</b> · 天赋点 <b>' + G.run.talentPoints +
+      '</b> · 金币 <b>' + G.run.gold + '</b> · 第 ' + G.run.layer + ' 层';
+  }
+
+  function showDev() { devStatus(); devCheatLabels(); show('dev'); }
+
+  function devCheatLabels() {
+    var nc = $('btn-dev-nocd'), nr = $('btn-dev-nores');
+    if (nc) {
+      nc.textContent = '技能无 CD：' + (G && G.cheatNocd ? '开' : '关');
+      nc.classList.toggle('on', !!(G && G.cheatNocd));
+    }
+    if (nr) {
+      nr.textContent = '技能无消耗：' + (G && G.cheatNores ? '开' : '关');
+      nr.classList.toggle('on', !!(G && G.cheatNores));
+    }
+  }
+
+  function devConfirmWarn() {
+    var _w = $('dev-warn'), _pw = $('dev-pass-wrap'), _i = $('dev-pass');
+    if (_w) _w.classList.add('hidden');
+    if (_pw) _pw.classList.remove('hidden');
+    if (_i) { _i.value = ''; _i.focus(); }
+    var _h = $('dev-hint'); if (_h) _h.textContent = '';
+  }
+
+  function submitDev() {
+    var inp = $('dev-pass'), hint = $('dev-hint');
+    var v = ((inp && inp.value) || '').trim().toLowerCase();
+    if (v !== DEV_PASS) {
+      if (hint) hint.textContent = '密码错误';
+      if (inp) { inp.value = ''; inp.focus(); }
+      return;
+    }
+    showDev();
+  }
+
+  function devAdd(fn) {
+    if (!G || !G.run) { toast('先开始一局再加资源'); return; }
+    fn();
+    devStatus();
+    toast('已添加');
+  }
+
+  function bindDev() {
+    var t = $('btn-title-dev'); if (t) t.onclick = function () { devBack = 'title'; openDevLock(); };
+    var ok = $('btn-dev-ok'); if (ok) ok.onclick = submitDev;
+    var ca = $('btn-dev-cancel'); if (ca) ca.onclick = closeDevLock;
+    var wk = $('btn-dev-warn-ok'); if (wk) wk.onclick = devConfirmWarn;
+    var wb = $('btn-dev-warn-back'); if (wb) wb.onclick = closeDevLock;
+    var bk = $('btn-dev-back'); if (bk) bk.onclick = function () {
+      if (G && G.run) { G.state = 'play'; show('play'); } else show('title');
+    };
+    var sp = $('btn-dev-sp'); if (sp) sp.onclick = function () { devAdd(function () { G.run.skillPoints += 200; }); };
+    var tp = $('btn-dev-tp'); if (tp) tp.onclick = function () { devAdd(function () { G.run.talentPoints += 200; }); };
+    var gd = $('btn-dev-gold'); if (gd) gd.onclick = function () { devAdd(function () { G.run.gold += 20000; }); };
+    var nc = $('btn-dev-nocd'); if (nc) nc.onclick = function () { G.cheatNocd = !G.cheatNocd; devCheatLabels(); };
+    var nr = $('btn-dev-nores'); if (nr) nr.onclick = function () { G.cheatNores = !G.cheatNores; devCheatLabels(); };
+    devCheatLabels();
+    var inp = $('dev-pass');
+    if (inp) {
+      inp.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); submitDev(); }
+        if (e.key === 'Escape') { e.preventDefault(); closeDevLock(); }
+      });
+    }
+  }
+
   function bindInput() {
     window.addEventListener('keydown', function (e) {
       var k = e.key.toLowerCase();
+      if (k === 'l' && cur === 'play' && G.state === 'play' && !e.repeat) {
+        if (!devHoldT) {
+          devHoldT = setTimeout(function () { devHoldT = null; openDevLock(); }, 2000);
+          toast('长按 L 2 秒进入开发者…');
+        }
+      }
       if (k === 'escape') {
         if (G.aiming) { G.cancelCast(); return; }
-        if (G.player && G.player.channel) { G.beginCast('r'); return; }
+        if (G.player && G.player.channel) { G.cancelCast(); return; }
+        if (cur === 'devlock') { closeDevLock(); return; }
+        if (cur === 'dev') { if (G && G.run) { G.state = 'play'; show('play'); } else show('title'); return; }
         if (cur === 'pause') { G.state = 'play'; show('play'); }
         else if (cur === 'play') { G.state = 'pause'; showPause(); }
+        else if (cur === 'build') { show('map'); }
         else if (cur === 'skills') closePanel(skillsBack);
         else if (cur === 'stats') closePanel(statsBack);
         else if (cur === 'help') show(cur === 'help' && G.state === 'pause' ? 'pause' : 'title');
@@ -928,7 +1385,7 @@
       keys[k] = true;
       if (k === 'tab') { e.preventDefault(); if (G.cycleTarget) G.cycleTarget(); return; }
       if (k === ' ') { e.preventDefault(); G.tryDash(); }
-      if (k === 'q' || k === 'e' || k === 'r') {
+      if (k === 'q' || k === 'e' || k === 'f' || k === 'r') {
         e.preventDefault();
         if (!e.repeat) {
           if (G.beginCast) G.beginCast(k); else G.castSlot(k);
@@ -937,8 +1394,9 @@
     });
     window.addEventListener('keyup', function (e) {
       var k = e.key.toLowerCase();
+      if (k === 'l' && devHoldT) { clearTimeout(devHoldT); devHoldT = null; }
       keys[k] = false;
-      if (k === 'q' || k === 'e' || k === 'r') {
+      if (k === 'q' || k === 'e' || k === 'f' || k === 'r') {
         if (G.releaseSlot) G.releaseSlot(k);
       }
     });
@@ -1003,6 +1461,19 @@
 
     /* 地图：属性速览 */
     $('btn-map-skills').onclick = function () { showSkills('map'); };
+    $('btn-map-build').onclick = function () { showBuild('map'); };
+    $('btn-il-build').onclick = function () { showBuild('interlude'); };
+    $('btn-il-next').onclick = interludeNext;
+    $('btn-il-home').onclick = interludeHome;
+    $('btn-build-back').onclick = function () { closePanel(buildBack); };
+    $('btn-build-respec').onclick = function () {
+      if (D.totalSpent(G.run, G.run.cls) <= 0) { D.UI.toast('还没有可重置的天赋'); return; }
+      if (G.run.gold < 300) { D.UI.toast('金币不足（需 300）'); return; }
+      G.run.gold -= 300;
+      var n = D.respecTP(G.run);
+      renderBuild();
+      D.UI.toast('洗点完成，返还 ' + n + ' 天赋点');
+    };
     if ($('pt-badge')) $('pt-badge').onclick = function () { showSkills('play'); };
     $('btn-map-help').onclick = function () { helpBack = 'map'; showHelp(); };
     $('btn-skills-back').onclick = function () { closePanel(skillsBack); };

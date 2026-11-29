@@ -3,7 +3,7 @@
   var D = (window.DSC = window.DSC || {});
   var SAVE_KEY = 'descent.saves.v2';
   var MAX_SAVES = 8;
-  var SCHEMA = 2;
+  var SCHEMA = 3;
 
   function rnd(run, a, b) {
     if (b === undefined) { b = a; a = 0; }
@@ -23,7 +23,7 @@
       gold: 120, level: 1, exp: 0, expNeed: 40,
       kills: 0, startedAt: Date.now(), elapsed: 0,
       hp: C.hp,
-      talents: {}, books: [],
+      talents: {}, tree: {}, talentPoints: 0, books: [],
       equipment: [null, null, null, null, null, null],
       potions: {},
       unlocked: {}, loadout: { q: null, e: null, f: null, r: null }, skillLv: {},
@@ -33,12 +33,11 @@
       flags: {}
     };
     run.rng = D.mulberry32(run.seed);
-    // 初始技能：两个小技能槽（Q / E）各一个 + 一个大招
-    // 注意：战场只有 Q / E 两个小技能位，没有 F 位；F 字段保留仅为兼容旧存档，始终为空。
+    // 初始技能：三个小技能槽（Q / E / F）各一个 + 一个大招
     var smalls = D.skillsOf(cls, 'small'), ults = D.skillsOf(cls, 'ult');
     run.loadout.q = smalls[0].id;
     run.loadout.e = smalls[1].id;
-    run.loadout.f = null;
+    run.loadout.f = smalls[2] ? smalls[2].id : null;
     run.loadout.r = ults[0].id;
     [run.loadout.q, run.loadout.e, run.loadout.f, run.loadout.r].forEach(function (id) {
       if (!id) return;
@@ -107,8 +106,13 @@
   /* ---------------- 商店 ---------------- */
   D.rollShop = function (run) {
     var pool = D.itemsOf(run.cls);
-    var tierCap = run.layer >= 4 ? 3 : (run.layer >= 2 ? 2 : 1);
-    var usable = pool.filter(function (it) { return it.tier <= tierCap; });
+    var L0 = run.layer, S0 = run.stage || 0;
+    var tierCap = 1;
+    if (L0 >= 2 && (L0 > 2 || S0 >= 2)) tierCap = 2;
+    if (L0 >= 4 && (L0 > 4 || S0 >= 2)) tierCap = 3;
+    if (L0 >= 6 && (L0 > 6 || S0 >= 2)) tierCap = 4;
+    // 基础 4 件不直接抽 T4（T4 单独在下面按概率补位，保证每层至多 1 件）
+    var usable = pool.filter(function (it) { return it.tier <= Math.min(3, tierCap); });
     var stock = [], seen = {};
     var guard = 0;
     while (stock.length < 4 && guard++ < 60) {
@@ -117,12 +121,44 @@
       seen[it.id] = 1;
       stock.push(it.id);
     }
+    // T4 传说：L6 第 3 间起才有机会出现，每层至多 1 件
+    if (tierCap >= 4 && run.t4Layer !== run.layer && run.rng() < 0.45) {
+      var t4 = pool.filter(function (it) { return it.tier === 4; });
+      if (t4.length) {
+        var pick4 = t4[Math.floor(run.rng() * t4.length)];
+        stock[Math.floor(run.rng() * stock.length)] = pick4.id;
+        run.t4Layer = run.layer;
+      }
+    }
     var pots = [], pg = 0;
     while (pots.length < 3 && pg++ < 30) {
       var p = pick(run, D.POTIONS.filter(function (x) { return x.flag !== 'book'; }));
       if (pots.indexOf(p.id) < 0) pots.push(p.id);
     }
-    return { items: stock, potions: pots, bookBought: false, layer: run.layer };
+    return { items: stock, potions: pots, bookBought: false, layer: run.layer,
+             handbook: D.handbookLeft(run) > 0, handbookPrice: D.handbookCost(run), handbookLeft: D.handbookLeft(run) };
+  };
+
+  // 战术手册：基础 250 金，每深入一层单价 +50；L1–3 每层 1 次、L4–6 每层 2 次、L7 不限
+  D.handbookCost = function (run) { return 250 + 50 * ((run.layer || 1) - 1); };
+  D.handbookLimit = function (run) {
+    var L = run.layer || 1;
+    if (L <= 3) return 1;
+    if (L <= 6) return 2;
+    return Infinity;
+  };
+  D.handbookLeft = function (run) {
+    var bought = (run.handbookBought && run.handbookBought[run.layer]) || 0;
+    return Math.max(0, D.handbookLimit(run) - bought);
+  };
+  D.buyHandbook = function (run) {
+    if (D.handbookLeft(run) <= 0) return '本层购买次数已用完';
+    var cost = D.handbookCost(run);
+    if (run.gold < cost) return '金币不足（需 ' + cost + '）';
+    run.gold -= cost; run.skillPoints += 1;
+    run.handbookBought = run.handbookBought || {};
+    run.handbookBought[run.layer] = (run.handbookBought[run.layer] || 0) + 1;
+    return null;
   };
 
   D.owned = function (run, itemId) {
@@ -187,7 +223,11 @@
       basicBonus: 0, dmgPct: 0, dmgTakenPct: 0, skillDmgPct: 0, cdrPct: 0,
       lifesteal: 0, spellLifesteal: 0, thorns: 0, basicPen: 0, dodge: 0,
       rangePct: 0, atkSpdPct: 0, resPct: 0, resRegenAdd: 0, regenPct: 0, resRegenPct: 0,
-      goldPct: 0, expPct: 0, shieldPct: 0, basicLifesteal: 0, chargeSpdPct: 0, miniblastDmg: 0
+      goldPct: 0, expPct: 0, shieldPct: 0, basicLifesteal: 0, chargeSpdPct: 0, miniblastDmg: 0,
+      chargeMaxPct: 0, heavyDmg: 0, heavyHeal: 0, critHeal: 0, highhp: 0, weakamp: 0,
+      killHeal: 0, killspeed: 0, focusstack: 0, volleyN: 0, volleyDmg: 0,
+      dotDmgPct: 0, ccDurPct: 0, radiusPct: 0, managuard: 0, atkFromDef: 0,
+      arcanesurge: 0, resonance: 0
     };
     var flat = { hp: 0, atk: 0, ap: 0, def: 0, resMax: 0, spd: 0 };
     var flags = {};
@@ -207,6 +247,16 @@
       var tier = run.talents[t.id] || 0;
       if (tier > 0) { eat(t.stats, tier); if (t.flag) flags[t.flag] = t.v ? t.v[tier - 1] : tier; }
     });
+    // v0.3 天赋树（节点等级存 run.tree）
+    if (run.tree && D.TREE_MAP) {
+      Object.keys(run.tree).forEach(function (id) {
+        var node = D.TREE_MAP[id];
+        var lv = run.tree[id] || 0;
+        if (!node || lv <= 0) return;
+        eat(node.stats, lv);
+        if (node.flag) flags[node.flag] = node.fv ? node.fv[lv - 1] : lv;
+      });
+    }
     run.books.forEach(function (b) {
       var def = D.BOOK_MAP[b.id];
       if (!def) return;
@@ -227,6 +277,7 @@
     var atk = (C.atk + flat.atk) * (1 + m.atkPct) * (1 + 0.04 * (lv - 1));
     var ap = (C.ap + flat.ap) * (1 + m.apPct) * (1 + 0.04 * (lv - 1));
     var def = (C.def + flat.def) * (1 + m.defPct) + 1.2 * (lv - 1);
+    atk += def * m.atkFromDef;
     var spd = C.spd * (1 + m.spdPct + run.curses.spdPct);
     var crit = Math.min(0.75, C.crit + m.critAdd);
     var critDmg = C.critDmg + m.critDmgAdd;
@@ -243,6 +294,12 @@
       atkSpdPct: m.atkSpdPct, regenPct: m.regenPct, goldPct: m.goldPct,
       expPct: m.expPct, shieldPct: m.shieldPct, basicLifesteal: m.basicLifesteal, resRegenPct: m.resRegenPct,
       chargeSpdPct: m.chargeSpdPct, miniblastDmg: m.miniblastDmg,
+      chargeMaxPct: m.chargeMaxPct, heavyDmg: m.heavyDmg, heavyHeal: m.heavyHeal,
+      critHeal: m.critHeal, highhp: m.highhp, weakamp: m.weakamp,
+      killHeal: m.killHeal, killspeed: m.killspeed, focusstack: m.focusstack,
+      volleyN: m.volleyN, volleyDmg: m.volleyDmg, dotDmgPct: m.dotDmgPct,
+      ccDurPct: m.ccDurPct, radiusPct: m.radiusPct, managuard: m.managuard,
+      arcanesurge: m.arcanesurge, resonance: m.resonance,
       coef: C.coef
     };
     run.flags = flags;
@@ -352,12 +409,14 @@
   /* ---------------- 技能激活 / 升级 / 装配 ---------------- */
   D.SKILL_UP_COST = [0, 0, 150, 300, 600, 1000];  // 升到第 n 级的花费
   D.skillUpCost = function (lv) { return D.SKILL_UP_COST[lv + 1] || 0; };
+  D.SKILL_COST = { small: 3, ult: 6 };
   D.unlockSkill = function (run, id) {
     var s = D.SKILL_MAP[id];
     if (!s) return '没有这个技能';
     if (run.unlocked[id]) return '已经激活';
-    if (run.skillPoints <= 0) return '没有技能点';
-    run.skillPoints -= 1; run.unlocked[id] = true; run.skillLv[id] = 1;
+    var cost = D.SKILL_COST[s.slot] || 3;
+    if (run.skillPoints < cost) return '技能点不足（需 ' + cost + '）';
+    run.skillPoints -= cost; run.unlocked[id] = true; run.skillLv[id] = 1;
     D.recalc(run);
     return null;
   };
@@ -394,7 +453,7 @@
         data: JSON.parse(JSON.stringify({
           cls: run.cls, seed: run.seed, layer: run.layer, stage: run.stage,
           gold: run.gold, level: run.level, exp: run.exp, kills: run.kills,
-          hp: run.hp, talents: run.talents, books: run.books,
+          hp: run.hp, talents: run.talents, tree: run.tree || {}, talentPoints: run.talentPoints || 0, books: run.books,
           equipment: run.equipment, potions: run.potions, unlocked: run.unlocked,
           loadout: run.loadout, skillLv: run.skillLv, skillPoints: run.skillPoints,
           curses: run.curses, layerData: run.layerData, startedAt: run.startedAt,
@@ -430,11 +489,18 @@
 
   D.loadSave = function (rec) {
     var d = rec.data;
+    if ((d.schemaVersion || 2) < 3) {
+      var legacyPts = 0;
+      for (var lk in (d.talents || {})) legacyPts += d.talents[lk] || 0;
+      d.talents = {}; d.tree = d.tree || {};
+      d.talentPoints = (d.talentPoints || 0) + legacyPts;
+      d.schemaVersion = 3;
+    }
     var run = D.newRun(d.cls, d.seed);
     run.id = rec.id;
     run.layer = d.layer; run.stage = d.stage;
     run.gold = d.gold; run.level = d.level; run.exp = d.exp; run.kills = d.kills;
-    run.talents = d.talents || {}; run.books = d.books || [];
+    run.talents = d.talents || {}; run.tree = d.tree || {}; run.talentPoints = d.talentPoints || 0; run.books = d.books || [];
     run.equipment = d.equipment || [null, null, null, null, null, null];
     run.potions = d.potions || {};
     run.unlocked = d.unlocked || run.unlocked;

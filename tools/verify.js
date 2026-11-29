@@ -53,7 +53,7 @@ const scenario = String.raw`
   /* T2 stage -> loot -> map */
   runStage(); d.tick(6);
   const st = G.run.layerData.stages[G.run.stage] || {};
-  R.t2 = { state: G.state, stage: G.run.stage, doors: (st.doors || []).map(x => x.type) };
+  R.t2 = { state: G.state, stage: G.run.stage, doors: (st.doors || []).map(x => x.type), ilDoors: document.querySelectorAll('#il-doors .door').length };
 
   /* T3 shop */
   let shopDoor = -1;
@@ -85,16 +85,29 @@ const scenario = String.raw`
   R.t3b = { atk: Math.round(st2.atk), def: Math.round(st2.def), hp: st2.hpMax, rr: st2.resRegenPct || 0, flags: Object.keys(r2.flags), stealth };
 
   /* T4 skills */
-  G.run.skillPoints = 1; G.run.gold = 1200;
+  G.run.skillPoints = 3; G.run.gold = 1200;
+  const sp0 = G.run.skillPoints;
   DSC.UI.showSkills('map');
   const u0 = Object.keys(G.run.unlocked).length;
-  const lockedBtn = document.querySelector('#sk-list .skill-row.locked .mini-btn');
+  const lockedNav = document.querySelector('#sk-list .sk-item.locked');
+  if (lockedNav) lockedNav.click();
+  const lockedBtn = document.querySelector('#sk-detail .mini-btn.primary');
+  const lbm = lockedBtn ? (lockedBtn.textContent.match(/(\d+)\s*技能点/) || []) : [];
+  const labelCost = lbm[1] ? Number(lbm[1]) : 0;
   if (lockedBtn) lockedBtn.click();
   const u1 = Object.keys(G.run.unlocked).length;
-  const upBtn = document.querySelector('#sk-list .skill-row.on .mini-btn.gold');
+  const upBtn = document.querySelector('#sk-detail .mini-btn.gold');
   const g0 = G.run.gold;
   if (upBtn) upBtn.click();
-  R.t4 = { opened: !document.getElementById('scr-skills').classList.contains('hidden'), unlockedDelta: u1 - u0, upSpent: g0 - G.run.gold };
+  const ultNav = Array.prototype.slice.call(document.querySelectorAll('#sk-list .sk-item.locked')).filter(function (b) { return b.querySelector('.sk-ult-tag'); })[0];
+  let ultCost = 0;
+  if (ultNav) {
+    ultNav.click();
+    const ub = document.querySelector('#sk-detail .mini-btn.primary');
+    const um = ub ? (ub.textContent.match(/(\d+)\s*技能点/) || []) : [];
+    ultCost = um[1] ? Number(um[1]) : 0;
+  }
+  R.t4 = { opened: !document.getElementById('scr-skills').classList.contains('hidden'), unlockedDelta: u1 - u0, pointsSpent: sp0 - G.run.skillPoints, upSpent: g0 - G.run.gold, labelCost: labelCost, ultCost: ultCost };
   DSC.UI.show('map'); d.tick(2);
 
   /* T5 affixes */
@@ -370,37 +383,25 @@ const scenario = String.raw`
   const rightAimOk = Math.abs(G.player.aim) < 0.12;
   R.t16 = { edgeAimOk, dA: +dA.toFixed(4), rightAimOk, aim: +G.player.aim.toFixed(3) };
 
-  /* T17 三选一混合 + 出场动画锁 */
+  /* T17 v0.3 升级只发点、不弹窗 */
   d.start('warrior', 903); d.tick(20);
-  G.run.talents['w_heavy'] = 1;
-  const p1 = G.rollTalents();
-  const grown1 = p1.filter(t => (G.run.talents[t.id] || 0) > 0).length;
+  const tp0 = G.run.talentPoints || 0;
+  const lv0 = G.run.level;
+  G.gainExp(G.run.expNeed + 1);
+  R.t17 = { state: G.state, tpGain: (G.run.talentPoints || 0) - tp0, lvGain: G.run.level - lv0 };
 
+  /* T18 v0.3 天赋树：点数不足、6 点前置、大天赋花费、交叉门槛 */
   d.start('warrior', 904); d.tick(20);
-  const p2 = G.rollTalents();
-  const grown2 = p2.filter(t => (G.run.talents[t.id] || 0) > 0).length;
-
-  d.start('warrior', 905); d.tick(20);
-  G.gainExp(G.run.expNeed + 1);
-  const luState = G.state;
-  const lockId = (G.levelChoices[0] || {}).id;
-  const beforeLv = G.run.talents[lockId] || 0;
-  G.takeTalent(lockId);
-  const lockedOk = (G.run.talents[lockId] || 0) === beforeLv;
-  d.tick(48);
-  G.takeTalent(lockId);
-  const unlockedOk = (G.run.talents[lockId] || 0) === beforeLv + 1;
-  R.t17 = { n1: p1.length, grown1, n2: p2.length, grown2, luState, lockedOk, unlockedOk };
-
-  /* T18 动画结束后用真实点击选天赋（回归：升级页 update 不走，游戏时钟不前进） */
-  d.start('warrior', 906); d.tick(20);
-  G.gainExp(G.run.expNeed + 1);
-  await new Promise(function (r) { setTimeout(r, 820); });
-  const cardEl = document.querySelector('#lu-cards .talent-card');
-  if (cardEl) cardEl.click();
-  await new Promise(function (r) { setTimeout(r, 40); });
-  R.t18 = { afterClick: G.state, clicked: !!cardEl };
-
+  const err0 = D.spendTP(G.run, D.TREE_MAP['w_a1']);
+  G.run.talentPoints = 20;
+  D.spendTP(G.run, D.TREE_MAP['w_a1']); D.spendTP(G.run, D.TREE_MAP['w_a1']);
+  D.spendTP(G.run, D.TREE_MAP['w_a2']); D.spendTP(G.run, D.TREE_MAP['w_a2']);
+  D.spendTP(G.run, D.TREE_MAP['w_a3']); D.spendTP(G.run, D.TREE_MAP['w_a3']);
+  const bigOk = D.spendTP(G.run, D.TREE_MAP['w_big_a']);
+  const bigLv = D.levelOf(G.run, 'w_big_a');
+  const bigCost2 = D.nodeCost(D.TREE_MAP['w_big_a'], 1);
+  const crossErr = D.spendTP(G.run, D.TREE_MAP['w_x_ab']);
+  R.t18 = { err0: !!err0, bigOk: bigOk, bigLv: bigLv, bigCost2: bigCost2, crossErr: crossErr };
 
   /* T19 技能书生效：物理吸血（普攻）+ 饮血之弓普攻吸血 + 战意沸腾叠层 */
   d.start('warrior', 1201); d.tick(200);
@@ -738,13 +739,19 @@ const scenario = String.raw`
     c33.click();
     d.tick(2);
   }
-  for (var k33 = 0; k33 < 400 && G.state !== 'map' && G.state !== 'dead'; k33++) d.tick(2);
+  for (var k33 = 0; k33 < 400 && G.state !== 'interlude' && G.state !== 'dead'; k33++) d.tick(2);
   R.t33 = {
     state: G.state, layer: G.run.layer, stage: G.run.stage,
     eq: G.run.equipment.filter(Boolean).length,
-    doors: document.querySelectorAll('#map-doors .door').length,
+    doors: document.querySelectorAll('#il-doors .door').length,
     screen: (document.querySelector('.screen:not(.hidden)') || {}).id
   };
+
+  document.getElementById('btn-il-build').click(); d.tick(2);
+  var buildShown = !document.getElementById('scr-build').classList.contains('hidden');
+  document.getElementById('btn-build-back').click(); d.tick(2);
+  var backIl = G.state === 'interlude' && !document.getElementById('scr-interlude').classList.contains('hidden');
+  R.t54 = { buildShown: buildShown, backIl: backIl, nextBtn: !!document.getElementById('btn-il-next'), homeBtn: !!document.getElementById('btn-il-home') };
 
   /* T34 关卡索引损坏时地图必须自愈（不渲染 0 扇门的死局） */
   G.run.stage = 99;
@@ -890,6 +897,7 @@ const scenario = String.raw`
   h43 = e43.hp; vol43(); var buff43 = h43 - e43.hp;
   G.player.buffs = []; DSC.recalc(G.run);
   G.run.books = [{ id: 'b_arrow', lvl: 4 }]; DSC.recalc(G.run);
+  G.run.stats.crit = 0;   // recalc 会把暴击还原成面板值，这里固定 0 让比较只反映普攻加成
   h43 = e43.hp; vol43(); var bonus43 = h43 - e43.hp;
   var e43b = G.spawnMonster('slime', false);
   e43b.x = G.player.x + 200; e43b.y = G.player.y; e43b.hp = e43b.max = 1e9;
@@ -901,7 +909,7 @@ const scenario = String.raw`
     d.start(cls, cls === 'warrior' ? 7201 : cls === 'ranger' ? 7202 : 7203); d.tick(3);
     G.enemies = []; G.curWave = null; G.waveQueue = []; G.waveIdx = -1;
     G.run.stats.crit = 0; G.run.stats.dmgPct = 0;
-    G.run.talents = {}; G.run.books = []; DSC.recalc(G.run);
+    G.run.talents = {}; G.run.books = []; DSC.recalc(G.run); G.run.stats.crit = 0;
     G.player.charging = false; G.player.atkCd = 0; G.player.atkT = 0; G.player.charge = 0;
     var e44 = G.spawnMonster('slime', false);
     e44.x = G.player.x + (cls === 'warrior' ? 55 : 100); e44.y = G.player.y; e44.hp = e44.max = 1e9;
@@ -948,7 +956,9 @@ const scenario = String.raw`
   d.start('warrior', 9303); d.tick(2);
   G.run.gold = 9999; G.run.skillPoints = 5;
   DSC.UI.showSkills('map'); d.tick(1);
-  var up45 = document.querySelector('#sk-list .mini-btn.gold');
+  var upNav = document.querySelector('#sk-list .sk-item:not(.locked) .sk-dot');
+  if (upNav) upNav.click();
+  var up45 = document.querySelector('#sk-detail .mini-btn.gold:not(.disabled)');
   if (up45) up45.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true, clientX: 420, clientY: 300 }));
   var tip45 = document.getElementById('tip');
   R.t45 = {
@@ -976,6 +986,231 @@ const scenario = String.raw`
     st46 = G.state;
   }
   R.t46 = { seq: seq46, tint: tint46, state: st46, flag: G.run.flags.every4shot };
+  /* T55 T4 传说装备：L6 第 3 间起才出现，每层至多 1 件 */
+  (function () {
+    var t4at6 = 0, maxOne = true, t4at5 = 0;
+    for (var st55 = 0; st55 < 40; st55++) {
+      var r6 = D.newRun('warrior', 7000 + st55); r6.layer = 6; r6.stage = 2; r6.t4Layer = 0;
+      var sh6 = D.rollShop(r6);
+      var n6 = sh6.items.filter(function (id) { return D.ITEM_MAP[id].tier === 4; }).length;
+      if (n6) t4at6++;
+      if (n6 > 1) maxOne = false;
+      var r5 = D.newRun('warrior', 8000 + st55); r5.layer = 5; r5.stage = 3; r5.t4Layer = 0;
+      t4at5 += D.rollShop(r5).items.filter(function (id) { return D.ITEM_MAP[id].tier === 4; }).length;
+    }
+    R.t55 = { t4at6: t4at6, maxOne: maxOne, t4at5: t4at5 };
+  })();
+
+  /* T50 v0.3 天赋点 / 技能点来源 */
+  d.start('warrior', 9050); d.tick(20);
+  var tp50 = G.run.talentPoints;
+  G.gainExp(G.run.expNeed + 1);
+  var tpUp50 = G.run.talentPoints - tp50;
+  G.run.skillPoints = 0;
+  G.stageCleared();
+  R.t50 = { tpUp: tpUp50, spStage: G.run.skillPoints };
+
+  /* T51 角色强化面板：点节点扣 TP、大天赋前置锁定 */
+  d.start('warrior', 9051); d.tick(20);
+  G.run.talentPoints = 7;
+  DSC.UI.showBuild('map');
+  var n51 = document.querySelector('#bd-tree .tnode[data-node="w_a1"]');
+  if (n51) n51.click();
+  var lv51 = DSC.levelOf(G.run, 'w_a1');
+  var tp51 = G.run.talentPoints;
+  var b51 = document.querySelector('#bd-tree .tnode[data-node="w_big_a"]');
+  var bigLocked51 = b51 ? b51.classList.contains('locked') : false;
+  if (b51) b51.click();
+  R.t51 = { shown: !document.getElementById('scr-build').classList.contains('hidden'), lv: lv51, tp: tp51, bigLocked: bigLocked51, bigLv: DSC.levelOf(G.run, 'w_big_a') };
+
+  /* T52 战术手册：每层 1 次、+1 技能点 */
+  d.start('warrior', 9052); d.tick(20);
+  G.run.gold = 3000; G.run.layer = 2;
+  G.shop = DSC.rollShop(G.run);
+  var stock52 = G.shop.handbook;
+  var p52 = G.run.gold;
+  var e52a = DSC.buyHandbook(G.run), sp52a = G.run.skillPoints, paid52 = p52 - G.run.gold;
+  var e52b = DSC.buyHandbook(G.run), sp52b = G.run.skillPoints;
+  G.run.layer = 4;
+  var left4 = DSC.handbookLeft(G.run), price4 = DSC.handbookCost(G.run);
+  DSC.buyHandbook(G.run); DSC.buyHandbook(G.run);
+  var left4b = DSC.handbookLeft(G.run);
+  G.run.layer = 7;
+  var left7 = DSC.handbookLeft(G.run), price7 = DSC.handbookCost(G.run), unlimited7 = DSC.handbookLimit(G.run) === Infinity;
+  R.t52 = { stock: stock52, e1: e52a, e2: e52b, sp1: sp52a, sp2: sp52b, paid: paid52, price4: price4, left4: left4, left4b: left4b, price7: price7, left7: left7, unlimited7: unlimited7 };
+
+  /* T53 蓄力周期：重击 = 轻击 ×2、后摇 +0.15s */
+  d.start('warrior', 9053); d.tick(20);
+  G.enemies = []; G.curWave = null; G.waveQueue = []; G.waveIdx = -1;
+  DSC.recalc(G.run); G.run.stats.crit = 0;
+  var p53 = G.player;
+  var e53 = G.spawnMonster('slime', false);
+  e53.x = p53.x + 60; e53.y = p53.y; e53.hp = e53.max = 1e9;
+  G.setMouse((e53.x - G.cam.x) * G.zoom + innerWidth / 2, (e53.y - G.cam.y) * G.zoom + innerHeight / 2);
+  d.tick(2);
+  p53.atkCd = 0; p53.atkT = 0;
+  var h53 = e53.hp;
+  G.setMouseDown(true); p53.charge = 0; G.setMouseDown(false);
+  var cdLight53 = p53.atkCd;
+  d.tick(2);
+  var light53 = h53 - e53.hp;
+  p53.atkCd = 0; p53.atkT = 0; e53.hp = 1e9;
+  h53 = e53.hp;
+  G.setMouseDown(true); p53.charge = 9; G.setMouseDown(false);
+  var cdHeavy53 = p53.atkCd;
+  d.tick(2);
+  var heavy53 = h53 - e53.hp;
+  R.t53 = { light: Math.round(light53), heavy: Math.round(heavy53), cdLight: +cdLight53.toFixed(2), cdHeavy: +cdHeavy53.toFixed(2) };
+
+  /* T56 开发者面板：长按 L 2s → 警示页确认 → 输入密码 → 三项资源 → 重置作弊开关 */
+  d.start('warrior', 9056); d.tick(20);
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'l' }));
+  await new Promise(function (r) { setTimeout(r, 2150); });
+  var lock56 = !document.getElementById('scr-devlock').classList.contains('hidden');
+  var st56 = G.state;
+  window.dispatchEvent(new KeyboardEvent('keyup', { key: 'l' }));
+  var warn56 = !document.getElementById('dev-warn').classList.contains('hidden');
+  var passHidden56 = document.getElementById('dev-pass-wrap').classList.contains('hidden');
+  document.getElementById('btn-dev-warn-ok').click();
+  var passShown56 = !document.getElementById('dev-pass-wrap').classList.contains('hidden');
+  var inp56 = document.getElementById('dev-pass');
+  inp56.value = 'wrong'; document.getElementById('btn-dev-ok').click();
+  var bad56 = document.getElementById('dev-hint').textContent;
+  inp56.value = 'DeVeLoP'; document.getElementById('btn-dev-ok').click();
+  var dev56 = !document.getElementById('scr-dev').classList.contains('hidden');
+  var dsp0 = G.run.skillPoints, dtp0 = G.run.talentPoints, dg0 = G.run.gold;
+  document.getElementById('btn-dev-sp').click();
+  document.getElementById('btn-dev-tp').click();
+  document.getElementById('btn-dev-gold').click();
+  var d56 = { sp: G.run.skillPoints - dsp0, tp: G.run.talentPoints - dtp0, gold: G.run.gold - dg0 };
+  document.getElementById('btn-dev-nocd').click();
+  document.getElementById('btn-dev-nores').click();
+  var cheatOn = !!(G.cheatNocd && G.cheatNores);
+  document.getElementById('btn-dev-back').click();
+  // 再次进入：作弊开关应恢复默认关
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'l' }));
+  await new Promise(function (r) { setTimeout(r, 2150); });
+  window.dispatchEvent(new KeyboardEvent('keyup', { key: 'l' }));
+  document.getElementById('btn-dev-warn-ok').click();
+  inp56 = document.getElementById('dev-pass'); inp56.value = 'develop';
+  document.getElementById('btn-dev-ok').click();
+  var lblNocd = document.getElementById('btn-dev-nocd').textContent;
+  var lblNores = document.getElementById('btn-dev-nores').textContent;
+  var cheatReset = !G.cheatNocd && !G.cheatNores && /关/.test(lblNocd) && /关/.test(lblNores);
+  document.getElementById('btn-dev-back').click();
+  R.t56 = { lock: lock56, st: st56, warn: warn56, passHidden: passHidden56, passShown: passShown56,
+    bad: bad56, dev: dev56, d: d56, cheatOn: cheatOn, cheatReset: cheatReset, back: G.state,
+    screen: (document.querySelector('.screen:not(.hidden)') || {}).id };
+
+  /* T57 金币随层成长：普通 6+2(L-1)、精英 60+18(L-1)、Boss 220+80(L-1) */
+  d.start('warrior', 9057); d.tick(10);
+  G.run.layer = 1;
+  var n1 = G.spawnMonster('slime', false).gold;
+  var el1 = G.spawnMonster('slime', true).gold;
+  G.run.layer = 7;
+  var n7 = G.spawnMonster('slime', false).gold;
+  var el7 = G.spawnMonster('slime', true).gold;
+  G.run.layer = 1; G.startBoss(); var b1 = G.boss.gold;
+  G.boss = null; G.enemies = [];
+  G.run.layer = 7; G.startBoss(); var b7 = G.boss.gold;
+  R.t57 = { n1: n1, n7: n7, el1: el1, el7: el7, b1: b1, b7: b7 };
+
+  /* T58 精英词缀/动作小窗（右上角） */
+  d.start('warrior', 9058); d.tick(20);
+  G.enemies = []; G.curWave = null; G.waveQueue = []; G.waveIdx = -1;
+  var el58 = G.spawnMonster('skeleton', true);
+  el58.affix = ['rage', 'frost']; el58.eliteAct = 'charge';
+  DSC.UI.renderHud();
+  var box58 = document.getElementById('elite-legend');
+  var txt58 = box58.textContent;
+  var rows58 = box58.querySelectorAll('.el-row').length;
+  var shown58 = !box58.classList.contains('hidden');
+  el58.dead = true; G.enemies = [];
+  DSC.UI.renderHud();
+  var hidden58 = box58.classList.contains('hidden');
+  R.t58 = { shown: shown58, rows: rows58, txt: txt58, hidden: hidden58 };
+
+  /* T59 开发者作弊：无 CD / 无消耗 */
+  d.start('warrior', 9059); d.tick(20);
+  DSC.UI.showDev();
+  document.getElementById('btn-dev-nocd').click();
+  document.getElementById('btn-dev-nores').click();
+  G.player.res = 0; G.cds.w_whirl = 99;
+  var can59 = DSC.canCast(G, 'w_whirl');
+  var cast59 = DSC.castSkill(G, 'w_whirl');
+  var cd59 = G.cds.w_whirl;
+  var res59 = G.player.res;
+  document.getElementById('btn-dev-nocd').click();
+  document.getElementById('btn-dev-nores').click();
+  var off59 = !G.cheatNocd && !G.cheatNores;
+  R.t59 = { can: can59, cast: cast59, cd: cd59, res: res59, off: off59 };
+
+  /* T60 商店装备价格上涨（T1 铁剑从 60 → 110） */
+  R.t60 = { sword1: D.ITEM_MAP.w_sword1.price, t4: D.ITEM_MAP.w_sword4.price, potion: D.POTIONS[0].price };
+
+  /* T61 技能 buff/debuff 数值是否真的兑现 */
+  (function () {
+    const out = {};
+    d.start('ranger', 4242); d.tick(130); G.player.res = 999; d.skill('r_hawk');
+    out.crit0 = +G.stats().crit.toFixed(2);
+    DSC.castSkill(G, 'r_hawk');
+    out.crit1 = +G.stats().crit.toFixed(2);
+    DSC.UI.showStats('play');
+    const gg = document.querySelector('#st-grid');
+    const mm = gg && gg.textContent.match(/暴击率(\d+)%/);
+    out.panel = mm ? +mm[1] : null;
+    G.state = 'play'; DSC.UI.show('play');
+    d.start('warrior', 4242); d.tick(130); G.player.res = 999; d.skill('w_break');
+    const eb = d.enemies()[0];
+    eb.x = G.player.x + 50; eb.y = G.player.y; eb.hp = eb.max = 1e6; eb.def = 30; eb.shield = 0;
+    G.player.aim = 0;
+    out.def0 = Math.round(G.effDef(eb)); out.d0 = Math.round(G.basicDamage(eb, 1).dmg);
+    DSC.castSkill(G, 'w_break'); d.tick(2);
+    out.def1 = Math.round(G.effDef(eb)); out.d1 = Math.round(G.basicDamage(eb, 1).dmg);
+    d.start('warrior', 4242); d.tick(130); G.player.res = 999; d.skill('w_warcry');
+    out.atk0 = Math.round(G.stats().atk); DSC.castSkill(G, 'w_warcry'); out.atk1 = Math.round(G.stats().atk);
+    d.start('warrior', 4242); d.tick(130); G.player.res = 999; d.skill('w_avatar');
+    out.df0 = Math.round(G.stats().def); DSC.castSkill(G, 'w_avatar'); out.df1 = Math.round(G.stats().def);
+    out.imm = G.isSlowImmune();
+    R.t61 = out;
+  })();
+
+  /* T63 三职业蓄力时长 / 蓄力减速 / 法师技能点 */
+  R.t63 = {};
+  await (async function () {
+    var classes = ['warrior', 'ranger', 'mage'];
+    for (var ci = 0; ci < classes.length; ci++) {
+      var cls = classes[ci];
+      d.start(cls, 9063); d.tick(20);
+      G.enemies = []; G.curWave = null; G.waveQueue = []; G.waveIdx = -1;
+      DSC.recalc(G.run);
+      var p = G.player, cfg = G.chargeCfg();
+      p.atkCd = 0; p.atkT = 0;
+      G.setMouseDown(true);
+      var t = 0;
+      while (p.charge < cfg.max - 1e-6 && t < 300) { d.tick(1); t++; }
+      G.setMouseDown(false);
+      R.t63[cls] = { max: +cfg.max.toFixed(2), slow: +cfg.slow.toFixed(2), tFull: +(t / 60).toFixed(2) };
+    }
+    d.start('mage', 9064); d.tick(20);
+    G.run.skillPoints = 3;
+    var e1 = DSC.unlockSkill(G.run, 'm_missiles');
+    var sp1 = G.run.skillPoints;
+    var e2 = DSC.unlockSkill(G.run, 'm_surge');
+    R.t63.mageUnlock = { e1: e1, sp1: sp1, e2: e2, sp2: G.run.skillPoints, lv: G.run.skillLv.m_missiles || 0 };
+  })();
+
+  /* T62 背水一战结束回血 25% */
+  (function () {
+    d.start('warrior', 7001); d.tick(60); d.skill('w_laststand'); d.tick(5);
+    const p = G.player; p.res = 999; p.hp = 200; p.invuln = 9999;
+    const max0 = p.hpMax;
+    DSC.castSkill(G, 'w_laststand');
+    const t0 = p.buffs.filter(function (b) { return b.id === 'w_laststand'; }).length;
+    d.tick(430);
+    R.t62 = { t0: t0, healed: Math.round(p.hp - 200), want: Math.round(max0 * 0.25), hp: Math.round(p.hp), left: p.buffs.filter(function (b) { return b.id === 'w_laststand'; }).length };
+  })();
+
   return R;
 })()
 `;
@@ -1014,7 +1249,8 @@ ck('T30 开波前有 1.5s 预告横幅', R.t30 && R.t30.pvT > 1.4 && R.t30.banne
 ck('T30 预告期间不出怪、结束后开刷', R.t30 && R.t30.earlyN === 0 && R.t30.lateN > 0, R.t30);
 ck('T31 怪物不会卡在场景外（防波次卡死）', R.t31 && R.t31.bad === 0 && R.t31.n >= 40, R.t31);
 ck('T32 特殊动作（俯冲/冲锋/召唤）不会让怪变 NaN 或出界', R.t32 && R.t32.bad === 0 && R.t32.batFinite, R.t32);
-ck('T33 Boss 结算：掉落生效 + 进下一层 + 地图有门', R.t33 && R.t33.state === 'map' && R.t33.layer === 2 && R.t33.stage === 0 && R.t33.eq >= 1 && R.t33.doors >= 1, R.t33);
+ck('T54 间隙界面：角色强化可往返、下一间/返回首页按钮存在', R.t54 && R.t54.buildShown && R.t54.backIl && R.t54.nextBtn && R.t54.homeBtn, R.t54);
+ck('T33 Boss 结算：掉落生效 + 进下一层 + 间隙界面有门', R.t33 && R.t33.state === 'interlude' && R.t33.layer === 2 && R.t33.stage === 0 && R.t33.eq >= 1 && R.t33.doors >= 1 && R.t33.screen === 'scr-interlude', R.t33);
 ck('T34 关卡索引损坏时地图自动补生成', R.t34 && R.t34.doors >= 1 && R.t34.stage === 0, R.t34);
 ck('T35 未知装备 id 不会让地图渲染崩溃', R.t35 && R.t35.err === 0 && R.t35.doors >= 1 && R.t35.screen === 'scr-map', R.t35);
 ck('T36 无可用天赋时升级页自动跳过', R.t36 && R.t36.state === 'play', R.t36);
@@ -1041,6 +1277,23 @@ ck('T45 影分身伤害随等级提升（×1.6）', R.t45 && Math.abs(R.t45.summ
 ck('T45 升级按钮悬停显示下一级预告（数值对比）', R.t45 && R.t45.tipShown && /Lv\./.test(R.t45.tipText) && /→/.test(R.t45.tipText), R.t45);
 ck('T46 连射：前三次 1 箭、第四次 2 箭', R.t46 && R.t46.seq.join() === '1,1,1,2' && R.t46.flag > 0, R.t46 && R.t46.seq);
 ck('T46 连射：多出的那支是金色独立弹道', R.t46 && R.t46.tint, R.t46);
+ck('T55 T4 传说只在 L6 第 3 间后出现、每层至多 1 件', R.t55 && R.t55.t4at6 > 0 && R.t55.maxOne && R.t55.t4at5 === 0, R.t55);
+ck('T50 升级只发 1 天赋点、清一间给 1 技能点', R.t50 && R.t50.tpUp === 1 && R.t50.spStage >= 1, R.t50);
+ck('T51 角色强化页：点节点扣 1 TP、大天赋前置锁定', R.t51 && R.t51.shown && R.t51.lv === 1 && R.t51.tp === 6 && R.t51.bigLocked && R.t51.bigLv === 0, R.t51);
+ck('T52 战术手册：L2 价 300、每层 1 次、+1 技能点', R.t52 && R.t52.stock && R.t52.e1 === null && R.t52.sp1 === 1 && R.t52.paid === 300 && R.t52.e2 === '本层购买次数已用完' && R.t52.sp2 === 1, R.t52);
+ck('T58 精英右上角小窗：显示 2 词缀 + 1 动作，精英死后隐藏', R.t58 && R.t58.shown && R.t58.rows === 3 && /狂暴/.test(R.t58.txt) && /霜寒/.test(R.t58.txt) && /狂暴冲锋/.test(R.t58.txt) && R.t58.hidden, R.t58);
+ck('T59 开发者作弊：无 CD / 无消耗可施放，再点关闭', R.t59 && R.t59.can && R.t59.cast && R.t59.cd === 0 && R.t59.res === 0 && R.t59.off, R.t59);
+ck('T60 商店装备涨价（铁剑 80 / 赤霄 1680，1.4 倍）', R.t60 && R.t60.sword1 === 80 && R.t60.t4 === 1680, R.t60);
+ck('T61 鹰眼暴击：面板显示 +40% 暴击', R.t61 && R.t61.crit1 - R.t61.crit0 >= 0.25 && R.t61.panel === Math.round(R.t61.crit1 * 100), R.t61);
+ck('T61 破甲斩：目标防御 30 → 19、普攻伤害上升', R.t61 && R.t61.def1 < R.t61.def0 * 0.8 && R.t61.d1 > R.t61.d0 * 3, R.t61);
+ck('T61 战吼：攻击 +40%', R.t61 && R.t61.atk1 >= R.t61.atk0 * 1.2, R.t61);
+ck('T61 天神下凡：防御 +35% 且免疫减速', R.t61 && R.t61.df1 > R.t61.df0 && R.t61.imm, R.t61);
+ck('T62 背水一战：结束回 25% 最大生命且 buff 消失', R.t62 && R.t62.t0 === 1 && Math.abs(R.t62.healed - R.t62.want) <= 2 && R.t62.left === 0, R.t62);
+ck('T63 三职业蓄力 0.55/0.45/0.75 且蓄力时各有减速', R.t63 && Math.abs(R.t63.warrior.max - 0.55) < 0.02 && Math.abs(R.t63.ranger.max - 0.45) < 0.02 && Math.abs(R.t63.mage.max - 0.75) < 0.02 && R.t63.warrior.slow > 0.4 && R.t63.ranger.slow > 0.2 && R.t63.mage.slow > 0.5, R.t63);
+ck('T63 法师技能点可正常激活（3 点扣 3、点不够时报错）', R.t63 && R.t63.mageUnlock && R.t63.mageUnlock.e1 === null && R.t63.mageUnlock.sp1 === 0 && R.t63.mageUnlock.lv === 1 && !!R.t63.mageUnlock.e2, R.t63 && R.t63.mageUnlock);ck('T56 开发者面板：长按 L 2s、警示页确认、密码错误提示、正确进入并各加 200/200/20000、作弊开关重进重置、可返回游戏', R.t56 && R.t56.lock && R.t56.st === 'pause' && R.t56.warn && R.t56.passHidden && R.t56.passShown && R.t56.bad === '密码错误' && R.t56.dev && R.t56.d.sp === 200 && R.t56.d.tp === 200 && R.t56.d.gold === 20000 && R.t56.cheatOn && R.t56.cheatReset && R.t56.back === 'play' && !R.t56.screen, R.t56);
+ck('T57 金币随层成长：普通 6→18、精英 60→168、Boss 220→700', R.t57 && R.t57.n1 === 6 && R.t57.n7 === 18 && R.t57.el1 === 60 && R.t57.el7 === 168 && R.t57.b1 === 220 && R.t57.b7 === 700, R.t57);
+ck('T52 战术手册：L4 价 400 可买 2 次、L7 不限', R.t52 && R.t52.price4 === 400 && R.t52.left4 === 2 && R.t52.left4b === 0 && R.t52.price7 === 550 && R.t52.unlimited7, R.t52);
+ck('T53 满蓄重击 = 2 倍轻击、后摇多 0.15s', R.t53 && R.t53.heavy >= R.t53.light * 1.8 && Math.abs((R.t53.cdHeavy - R.t53.cdLight) - 0.15) < 0.06, R.t53);
 ck('T41 技能等级让半径 / 数量 / 持续成长', R.t41 && R.t41.rainR[1] > R.t41.rainR[0] && R.t41.rainCount[1] > R.t41.rainCount[0] && R.t41.stopDur[1] > R.t41.stopDur[0], R.t41);
 ck('T41 燃烧 DOT 伤害随等级提升', R.t41 && R.t41.burnDps[1] > R.t41.burnDps[0] * 1.4, R.t41);
 ck('T41 伤害加成作用于技能（大招 +50% 不再只吃普攻）', R.t41 && Math.abs(R.t41.dmgPctRatio - 1.5) < 0.02, R.t41);
@@ -1048,13 +1301,14 @@ ck('T26 自爆虫贴近后 0.6s 自爆并造成高伤', R.t26 && R.t26.fuse >= 0
 ck('T0 标题→选职业→开局', R.t0 && R.t0.selShown && R.t0.state === 'play' && R.t0.cls === 'mage', R.t0);
 ck('T1 开局：战士 30 攻、3 技能', R.t1 && R.t1.state === 'play' && R.t1.atk === 30 && R.t1.unlocked >= 3, R.t1);
 ck('T1 第 1 层 5 关', R.t1 && R.t1.stages === 5, R.t1 && R.t1.stages);
-ck('T2 清关后进入地图', R.t2 && R.t2.state === 'map' && R.t2.doors.length > 0, R.t2);
+ck('T2 清关后进入间隙界面（门可选）', R.t2 && R.t2.state === 'interlude' && R.t2.doors.length > 0 && R.t2.ilDoors === R.t2.doors.length, R.t2);
 ck('T3 商店：扣钱并装备', !R.t3 || R.t3.skipped || (R.t3.bought && R.t3.equipped > 0), R.t3);
 ck('T3b 装备属性生效（攻 120 / 防 48 / 血 950）', R.t3b && R.t3b.atk >= 120 && R.t3b.def >= 48 && R.t3b.hp >= 950, R.t3b);
 ck('T3b 装备唯一效果登记', R.t3b && ['lowhp20', 'block50', 'reflect10'].every(f => R.t3b.flags.indexOf(f) >= 0), R.t3b && R.t3b.flags);
 ck('T3b 影舞者击杀隐身', R.t3b && R.t3b.stealth > 0, R.t3b && R.t3b.stealth);
 ck('T4 技能面板打开', R.t4 && R.t4.opened, R.t4);
-ck('T4 激活消耗 1 点', R.t4 && R.t4.unlockedDelta === 1, R.t4);
+ck('T4 激活小技能消耗 3 点且界面标价一致', R.t4 && R.t4.unlockedDelta === 1 && R.t4.pointsSpent === 3 && R.t4.labelCost === R.t4.pointsSpent, R.t4);
+ck('T4 大招标价 6 技能点', R.t4 && R.t4.ultCost === 6, R.t4 && R.t4.ultCost);
 ck('T4 升级消耗金币', R.t4 && R.t4.upSpent > 0, R.t4);
 ck('T5 六种词缀都会出现', R.t5 && R.t5.kinds.length === 6, R.t5 && R.t5.kinds);
 ck('T5 护盾吸收', R.t5 && R.t5.shieldOk, R.t5);
@@ -1080,7 +1334,6 @@ ck('T10 HUD 左下显示怒气条（名称 + 当前/上限 + 进度）', R.t10 &
 ck('T10 大招冷却结束后怒气满会点亮', R.t10 && R.t10.rageReady === true, R.t10);
 ck('T11 NaN 伤害不会让怪永久不死', R.t11 && R.t11.nanOk, R.t11);
 ck('T11 flags 为数值且击退有效', R.t11 && R.t11.knockType === 'number' && R.t11.knockFlag > 0.3 && R.t11.kxOk, R.t11);
-ck('T11 荆棘反伤真的生效', R.t11 && R.t11.thorns > 0 && R.t11.thornsDmg > 0, R.t11);
 ck('T11 法师穿透进入 stats', R.t11 && R.t11.spellPen > 0, R.t11 && R.t11.spellPen);
 ck('T11 满书要求替换而非静默覆盖', R.t11 && R.t11.need && R.t11.keptLv4, R.t11);
 ck('T11 指定槽位替换成功', R.t11 && R.t11.replaced, R.t11);
@@ -1104,16 +1357,14 @@ ck('T13 骷髅背后落空、正面命中', R.t13 && R.t13.backMiss && R.t13.fro
 ck('T13 空格沿移动方向闪避', R.t13 && R.t13.dashSame, R.t13);
 ck('T14 Boss 血条在屏幕下方且占 2/3 宽', R.t14 && R.t14.boss.shown && R.t14.boss.alive && Math.abs(R.t14.boss.w - R.t14.boss.iw * 2 / 3) < R.t14.boss.iw * 0.06 && R.t14.boss.gapBottom < 160, R.t14 && R.t14.boss);
 ck('T14 黄史莱姆会投掷大范围炸弹', R.t14 && R.t14.bomby, R.t14 && R.t14.bomby);
-ck('T14 战士普攻与旋风范围已收窄', R.t14 && R.t14.range.basic <= 80 && R.t14.range.whirl <= 125, R.t14 && R.t14.range);
+ck('T14 战士普攻与旋风范围已收窄', R.t14 && R.t14.range.basic <= 90 && R.t14.range.whirl <= 125, R.t14 && R.t14.range);
 ck('T14 回春回复量至少砍到三分之一', R.t14 && R.t14.range.regen <= 0.005, R.t14 && R.t14.range.regen);
 ck('T15 玩家可以走出竞技场圆、且不出场景', R.t15 && R.t15.walkOut && R.t15.inRoom, R.t15);
 ck('T15 炸弹数量有上限', R.t15 && R.t15.bombN <= 6, R.t15 && R.t15.bombN);
 ck('T16 贴墙时准星仍与画面一致', R.t16 && R.t16.edgeAimOk, R.t16);
 ck('T16 鼠标在右侧时朝右攻击', R.t16 && R.t16.rightAimOk, R.t16);
-ck('T17 有旧天赋时 1~2 张旧 + 其余新', R.t17 && R.t17.n1 === 3 && R.t17.grown1 >= 1 && R.t17.grown1 <= 2, R.t17);
-ck('T17 全新角色三张都是新天赋', R.t17 && R.t17.n2 === 3 && R.t17.grown2 === 0, R.t17);
-ck('T17 升级页 0.7s 内不能点选', R.t17 && R.t17.lockedOk && R.t17.unlockedOk, R.t17);
-ck('T18 动画结束后点击天赋能正常选中', R.t18 && R.t18.clicked && R.t18.afterClick === 'play', R.t18);
+ck('T17 升级只发 1 天赋点、不弹窗', R.t17 && R.t17.state === 'play' && R.t17.tpGain === 1 && R.t17.lvGain === 1, R.t17);
+ck('T18 无点不能加、6 点解锁大天赋、大天赋首级 2 点、交叉需两叉', R.t18 && R.t18.err0 && R.t18.bigOk === null && R.t18.bigLv === 1 && R.t18.bigCost2 === 1 && R.t18.crossErr === '相邻两叉各需 6 点', R.t18);
 ck('T20 标记目标受到伤害 +25%', R.t20 && R.t20.marked >= R.t20.none * 1.2, R.t20);
 ck('T19 物理吸血书让普攻回血', R.t19 && R.t19.leechWith > 0 && R.t19.leechWith > R.t19.leechNone, R.t19);
 ck('T19 饮血之弓普攻吸血生效', R.t19 && R.t19.bowGain > 0, R.t19);

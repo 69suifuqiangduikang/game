@@ -31,6 +31,7 @@
 
   function cost(G, s) {
     var p = G.player;
+    if (G.cheatNores) return null;
     if (s.hpCost) {
       var c = p.hp * s.hpCost;
       if (p.hp - c < 1) return '生命不足';
@@ -50,13 +51,21 @@
     if (!s) return false;
     if (G.player && G.player.channel) return false;
     if (!G.run.unlocked[id]) return false;
-    if ((G.cds[id] || 0) > 0) return false;
+    if ((G.cds[id] || 0) > 0 && !G.cheatNocd) return false;
     if (s.hpCost) { if (G.player.hp * s.hpCost >= G.player.hp - 1) return false; }
-    else if (G.player.res < s.cost * (G.run.flags.overload ? 1.2 : 1) && !G.run.flags.freecast15) return false;
+    else if (!G.cheatNores && G.player.res < s.cost * (G.run.flags.overload ? 1.2 : 1) && !G.run.flags.freecast15) return false;
     return true;
   };
 
   function kindOf(s) { return s.vis === 'arcane' ? 'orb' : (s.vis === 'axe' ? 'axe' : 'arrow'); }
+
+  // 音效按技能类型分配，不再是所有技能共用 cast
+  var TYPE_SFX = {
+    nova: 'boom', arc: 'slash_heavy', dash: 'dash', buff: 'holy', shield: 'holy', dot: 'fire',
+    shot: 'bow_heavy', trap: 'pop', chain: 'thunder', meteor: 'boom', beam: 'cast_heavy',
+    zone: 'quake', rain: 'bow', summon: 'shadow', blink: 'shadow', mark: 'aim',
+    stance: 'holy', stop: 'time', channel: 'fire', icefall: 'ice'
+  };
 
   D.castSkill = function (G, id, echoScale, ctx) {
     var s = D.SKILL_MAP[id];
@@ -65,7 +74,7 @@
     if (!echoScale) {
       var err = cost(G, s);
       if (err) { G.toast(err); return false; }
-      G.cds[id] = s.cd * (1 - (G.run.stats.cdrPct || 0));
+      G.cds[id] = G.cheatNocd ? 0 : s.cd * (1 - (G.run.stats.cdrPct || 0));
     }
     ctx = ctx || {};
     var lv = G.run.skillLv[id] || 1;
@@ -80,6 +89,14 @@
     // 等级 → 机制成长（半径 / 持续 / 数量 / 控制时长），返回副本，不污染技能表
     s = D.skillAt ? D.skillAt(s, lv) : s;
     var p = G.player;
+    var _st = G.stats();
+    if (_st.radiusPct) {
+      ['radius', 'r', 'r1', 'r2', 'width'].forEach(function (k) { if (typeof s[k] === 'number') s[k] *= (1 + _st.radiusPct); });
+    }
+    if (G.run.flags.arcanesurge) {
+      scale *= (1 + G.run.flags.arcanesurge * (p.surge || 0));
+      p.surge = Math.min(5, Math.floor((s.cost || 0) / 10));
+    }
     var aim = (ctx.aim != null) ? ctx.aim : p.aim;
     var pt = (ctx.x != null) ? { x: ctx.x, y: ctx.y } : aimPoint(G, p, s.castRange || s.range || 520, aim);
     var target = ctx.target || null;
@@ -129,10 +146,23 @@
           if (s.debuff) { e.defCut = s.debuff.defPct; e.defCutT = s.debuff.dur; }
         });
         if (s.shieldIf && list2.length >= s.shieldIf) G.shield(G.stats().hpMax * (s.shieldIfVal || 0.15), 6);
-        G.fxSlash(p.x, p.y, aim, s.range, s.arc || 100, s.debuff ? '#ffb0a0' : '#ffe6a8');
-        G.fxArc(p.x, p.y, aim, s.range, s.arc || 100);
-        G.fxBurst(p.x + Math.cos(aim) * s.range * 0.6, p.y + Math.sin(aim) * s.range * 0.6, 7, '#ffe6a8', 120);
-        G.shake(s.charge ? 12 : 6); G.hitStop(s.charge ? 0.07 : 0.04);
+        // 扇形刀光：按技能区分配色与表现，不再四个技能共用一套
+        var ax = Math.cos(aim), ay = Math.sin(aim);
+        var arcs = {
+          w_soulcut: { col: '#fff6d8', core: '#ffe6a8', dur: 0.55, layers: 3, cracks: 9, shake: 14, stop: s.charge ? 0.11 : 0.07, flash: 0.14, big: true },
+          w_bash: { col: '#ffe9c4', core: '#ffd79a', dur: 0.34, layers: 1, cracks: 0, shake: 9, stop: 0.05, flash: 0.06 },
+          w_break: { col: '#ffb08a', core: '#ffdcc4', dur: 0.36, layers: 2, cracks: 4, shake: 10, stop: 0.05, flash: 0.08 },
+          w_execute: { col: '#ff8a6a', core: '#ffd0b8', dur: 0.42, layers: 2, cracks: 6, shake: 12, stop: 0.07, flash: 0.10 }
+        };
+        var av = arcs[s.id] || { col: '#fff6d8', core: '#ffe6a8', dur: 0.42, layers: 1, cracks: 2, shake: 10, stop: 0.06, flash: 0.08 };
+        G.effects.push({
+          type: 'soulcut', x: p.x, y: p.y, aim: aim, range: s.range, arc: s.arc || 100,
+          t: 0, dur: av.dur, col: av.col, core: av.core, layers: av.layers, cracks: av.cracks
+        });
+        G.fxSlash(p.x, p.y, aim, s.range, (s.arc || 100) * 0.94, av.core);
+        G.fxBurst(p.x + ax * s.range * 0.45, p.y + ay * s.range * 0.45, av.layers >= 2 ? 12 : 6, av.core, 190);
+        if (av.layers >= 3) G.fxBurst(p.x + ax * s.range * 0.85, p.y + ay * s.range * 0.85, 9, '#fff2cf', 150);
+        G.shake(av.shake); G.hitStop(av.stop); G.flash(av.flash, av.col);
         break;
       }
       case 'dash': {
@@ -158,6 +188,8 @@
       }
       case 'buff': {
         G.addBuff(s.buff, s.dur, scale, s);
+        if (s.buff && s.buff.nextHit) { p.nextHit = s.buff.nextHit * scale; p.nextHitT = s.dur + 6; }
+        if (s.buff && s.buff.killExtend) { /* 由 addBuff 记录 */ }
         G.fxSigil(p.x, p.y, 52, '#ffcf7a', 0.8);
         G.fxNova(p.x, p.y, 46, '#ffd479');
         G.fxBurst(p.x, p.y, 10, '#ffcf7a', 90);
@@ -165,8 +197,8 @@
         break;
       }
       case 'shield': {
-        G.shield(G.stats().hpMax * s.shield * (1 + (G.run.stats.shieldPct || 0)) * scale, s.dur);
-        if (s.dr) p.drT = s.dur, p.drV = s.dr;
+        G.shield(G.stats().hpMax * s.shield * (1 + (G.run.stats.shieldPct || 0)) * scale, s.dur,
+          { breakInvuln: s.breakInvuln || 0, resOnHit: s.resOnHit || 0, dr: s.dr || 0 });
         G.fxSigil(p.x, p.y, 46, '#7fd0ff', s.dur * 0.6);
         G.fxRing(p.x, p.y, 26, '#7fd0ff');
         G.fxBurst(p.x, p.y, 8, '#bfe6ff', 80);
@@ -204,10 +236,14 @@
         break;
       }
       case 'shot': {
-        if (s.charge && !ctx.held) { G.chargeShot = { id: id, t: s.charge, s: s, scale: scale }; break; }
+        if (s.charge && !ctx.held) {
+          G.chargeShot = { id: id, t: s.charge, s: s, scale: scale };
+          G.sfx('cast');
+          break;
+        }
         var cnt = s.count || 1;
         var kind = kindOf(s);
-        var opts = { power: s.power * scale, scale: scale };
+        var opts = { power: s.power * scale, scale: scale, snipe: !!s.charge };
         if (s.stagger && cnt > 1) {
           for (var si = 0; si < cnt; si++) {
             (function (idx) {
@@ -231,6 +267,7 @@
         if (!t) { G.toast('没有可锁定的目标'); if (!echoScale) G.cds[id] = 0; return false; }
         G.status(t, 'burn', s.dur, base * s.power * scale * (1 + (G.stats().skillDmgPct || 0)) * 0.5);
         t.burnSpread = s.spread || 0;
+        t.burnSpreadMul = s.spreadTime || 0.5;
         G.fxRing(t.x, t.y, 26, '#ff9a3c');
         G.fxSigil(t.x, t.y, 40, '#ff9a3c', s.dur);
         G.sfx('fire');
@@ -304,10 +341,14 @@
       case 'beam': {
         G.effects.push({
           type: 'beam', x: p.x, y: p.y, aim: aim, len: s.length, dur: s.dur,
-          power: s.dps * 0.25 * scale, width: s.width || 10, t: 0, tickT: 0
+          power: s.dps * 0.25 * scale, width: s.width || 10, t: 0, tickT: 0,
+          delay: s.windup || 0, burnT: 0
         });
         G.fxSlash(p.x, p.y, aim, s.length, 12, '#dff1ff');
-        G.flash(0.18, '#b98cff');
+        G.fxSigil(p.x, p.y, 46, '#b98cff', (s.windup || 0) + 0.2);
+        G.fxRing(p.x, p.y, 34, '#cbb2ff', 0.4);
+        G.fxBurst(p.x, p.y - 12, 16, '#d7c3ff', 210);
+        G.shake(9); G.flash(0.18, '#b98cff'); G.hitStop(0.05);
         break;
       }
       case 'zone': {
@@ -370,22 +411,29 @@
         break;
       }
       case 'stance': {
-        G.stance = { t: s.dur, counter: s.counter * scale };
+        G.stance = { t: s.dur, counter: s.counter * scale, id: id };
         G.fxRing(p.x, p.y, 30, '#ffd479');
         G.fxSigil(p.x, p.y, 30, '#ffd479', s.dur);
         break;
       }
       case 'stop': {
         var stopDur = s.dur || 6, stopBossDur = s.bossDur || 4;
-        G.effects.push({ type: 'stop', t: 0, dur: stopDur, bossDur: stopBossDur, power: (s.power || 3) * scale });
+        var _fz = 1 + (G.run.flags.freezeamp || 0);
+        stopDur *= _fz; stopBossDur *= _fz;
+        G.effects.push({ type: 'stop', t: 0, dur: stopDur, bossDur: stopBossDur, power: (s.power || 3) * scale * (1 + 0.3 * (G.run.flags.freezeamp || 0)) });
         G.enemies.forEach(function (e) {
           if (e.dead) return;
           e.frozenT = e.boss ? stopBossDur : stopDur;
           e.stun = 0;
         });
-        G.addBuff({ atkSpdPct: 0.20 }, stopDur, 1, { name: '时间静止', id: id });
+        G.addBuff({ atkSpdPct: 0.20 }, stopDur, 1, { name: '时间静止', id: id, vis: { aura: '#9fd2ff', eyes: '#cfe9ff', big: 'stop' } });
         G.flash(0.35, '#8f9bb3');
         G.fxNova(p.x, p.y, 420, '#9fd2ff');
+        G.fxRing(p.x, p.y, 90, '#dff1ff', 0.7);
+        G.fxRing(p.x, p.y, 260, '#9fd2ff', 0.9);
+        G.fxSigil(p.x, p.y, 120, '#9fd2ff', 0.9);
+        G.fxBurst(p.x, p.y - 20, 20, '#dff1ff', 260);
+        G.shake(10); G.hitStop(0.08);
         G.sfx('time');
         break;
       }
@@ -396,7 +444,7 @@
     if (!echoScale && (G.run.flags.echo || 0) > 0 && Math.random() < (G.run.flags.echo || 0.1)) {
       setTimeout(function () { D.castSkill(G, id, 0.5); }, 180);
     }
-    if (s.type !== 'channel' && s.type !== 'stop') G.sfx(s.sfx || 'cast');
+    if (s.type !== 'channel' && s.type !== 'stop') G.sfx(s.sfx || TYPE_SFX[s.type] || 'cast');
     return true;
   };
 })();
