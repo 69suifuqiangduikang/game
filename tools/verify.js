@@ -1127,7 +1127,7 @@ const scenario = String.raw`
   R.t64 = Object.assign(g64, { a1: a1, a7: a7, a9: a9 });
   G.run.layer = 1;
 
-  /* T67 盾击护盾 = 60% 当前生命（命中 ≥2 个），命中 1 个不给 */
+  /* T67 盾击护盾 = 20% 当前生命（只要命中就触发，Lv5 30%） */
   (function () {
     const out = {};
     d.start('warrior', 4242); d.tick(20); G.state = 'play';
@@ -1139,7 +1139,7 @@ const scenario = String.raw`
     out.wantTwo = +(p0.hp * 0.2).toFixed(1);
     p0.shield = 0; G.cds = {}; G.enemies = [G.spawnMonster('slime')];
     G.enemies[0].x = p0.x + 60; G.enemies[0].y = p0.y;
-    DSC.castSkill(G, 'w_bash'); out.single = p0.shield;
+    DSC.castSkill(G, 'w_bash'); out.single = +p0.shield.toFixed(1); out.wantSingle = +(p0.hp * 0.2).toFixed(1);
     p0.hp = 200; p0.shield = 0; G.cds = {}; G.enemies = [G.spawnMonster('slime'), G.spawnMonster('slime')];
     G.enemies.forEach(function (e, i) { e.x = p0.x + 60; e.y = p0.y + i * 40; });
     DSC.castSkill(G, 'w_bash'); out.low = +p0.shield.toFixed(1); out.wantLow = +(200 * 0.2).toFixed(1);
@@ -1161,6 +1161,11 @@ const scenario = String.raw`
     for (let i = 0; i < 3; i++) { const m = G.spawnMonster('slime'); m.x = p1.x + 40 + i * 10; m.y = p1.y + i * 20; }
     G.cds = {}; G.run.skillLv['m_frostnova'] = 5; p1.shield = 0; DSC.castSkill(G, 'm_frostnova');
     out.nova5 = +p1.shield.toFixed(1); out.wantNova5 = +(ap1 * 2.5).toFixed(1);
+    // 单个目标也要给盾（Boss 战）
+    G.enemies = []; G.curWave = null;
+    const solo = G.spawnMonster('slime'); solo.x = p1.x + 40; solo.y = p1.y;
+    G.cds = {}; G.run.skillLv['m_frostnova'] = 1; p1.shield = 0; DSC.castSkill(G, 'm_frostnova');
+    out.novaSolo = +p1.shield.toFixed(1); out.wantNovaSolo = +(ap1 * 1.5).toFixed(1);
     R.t67 = out;
   })();
 
@@ -1401,7 +1406,7 @@ ck('T62 背水一战：结束回 25% 最大生命且 buff 消失', R.t62 && R.t6
 ck('T63 三职业蓄力 0.55/0.45/0.75 且蓄力时各有减速', R.t63 && Math.abs(R.t63.warrior.max - 0.55) < 0.02 && Math.abs(R.t63.ranger.max - 0.45) < 0.02 && Math.abs(R.t63.mage.max - 0.75) < 0.02 && R.t63.warrior.slow > 0.4 && R.t63.ranger.slow > 0.2 && R.t63.mage.slow > 0.5, R.t63);
 ck('T57 金币随层成长：普通 6→18、精英 60→168、Boss 220→700', R.t57 && R.t57.n1 === 6 && R.t57.n7 === 18 && R.t57.el1 === 60 && R.t57.el7 === 168 && R.t57.b1 === 220 && R.t57.b7 === 700, R.t57);
 ck('T64 成长斜率：HP 1.80/1.64、ATK 1.264/1.33、DEF 11.2/12.8、箭速 320→576 且封顶', R.t64 && Math.abs(R.t64.hp2 - 1.8) < 0.01 && Math.abs(R.t64.hp2b - 1.64) < 0.01 && Math.abs(R.t64.at2 - 1.264) < 0.01 && Math.abs(R.t64.at2b - 1.33) < 0.01 && Math.abs(R.t64.def - 11.2) < 0.01 && Math.abs(R.t64.defb - 12.8) < 0.01 && R.t64.a1 === 320 && R.t64.a7 === 576 && R.t64.a9 === 576, R.t64);
-ck('T67 盾击护盾 = 20% 当前生命（Lv5 30%，命中 ≥2；原 bug：10 被当成 10×最大生命）', R.t67 && Math.abs(R.t67.two - R.t67.wantTwo) < 1 && R.t67.single === 0 && Math.abs(R.t67.low - R.t67.wantLow) < 1 && Math.abs(R.t67.bash5 - R.t67.wantBash5) < 1, R.t67);
+ck('T67 盾击/冰霜新星护盾：命中 1 个即触发（Lv5 30%/250%；原 bug：10 被当成 10×最大生命）', R.t67 && Math.abs(R.t67.two - R.t67.wantTwo) < 1 && Math.abs(R.t67.single - R.t67.wantSingle) < 1 && Math.abs(R.t67.low - R.t67.wantLow) < 1 && Math.abs(R.t67.bash5 - R.t67.wantBash5) < 1 && Math.abs(R.t67.novaSolo - R.t67.wantNovaSolo) < 1, R.t67);
 ck('T67 冰霜新星护盾 = 150% 法强（Lv5 250%）', R.t67 && Math.abs(R.t67.nova1 - R.t67.wantNova1) < 1 && Math.abs(R.t67.nova5 - R.t67.wantNova5) < 1, R.t67);
 ck('T66 防御百分比减伤：0 防 ×1、80 防 ×0.5、160 防 ×0.333、50% 穿透 ×0.667、破甲 −50% ×0.667', R.t66 && Math.abs(R.t66.d0 - 1) < 0.01 && Math.abs(R.t66.dHalf - 0.5) < 0.01 && Math.abs(R.t66.dThird - 0.333) < 0.01 && Math.abs(R.t66.pen - 0.667) < 0.01 && Math.abs(R.t66.cut - 0.667) < 0.01, R.t66);
 ck('T52 战术手册：L4 价 400 可买 2 次、L7 不限', R.t52 && R.t52.price4 === 400 && R.t52.left4 === 2 && R.t52.left4b === 0 && R.t52.price7 === 550 && R.t52.unlimited7, R.t52);
