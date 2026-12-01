@@ -294,8 +294,11 @@
     if (e.elite && e.chanT > 0) { e.chanD += dmg; if (e.chanD >= e.chanNeed) { e.chanT = 0; e.stun = 2; G.text(e.x, e.y - e.r - 42, '打断！', '#ffd479', 14); G.fxRing(e.x, e.y, e.r + 18, '#7fd0ff'); } }
     if (e.shield > 0) {
       var ab = Math.min(e.shield, dmg); e.shield -= ab; dmg -= ab;
-      G.text(e.x, e.y - e.r - 24, '盾 -' + Math.round(ab), '#7fd0ff', 12);
-      if (dmg <= 0) { e.flash = 0.08; return; }
+      if (!dotHit || !e.shieldAt || G.time - e.shieldAt >= 0.5) {
+        G.text(e.x, e.y - e.r - 24, '盾 -' + Math.round(ab), '#7fd0ff', 12);
+        if (dotHit) e.shieldAt = G.time;
+      }
+      if (dmg <= 0) { e.flash = dotHit ? 0.06 : 0.08; return; }
     }
     if (e.affix && e.affix.indexOf('thorn') >= 0) {
       var pd = Math.hypot(G.player.x - e.x, G.player.y - e.y);
@@ -313,10 +316,16 @@
       var lsB = (G.stats().lifesteal || 0) + (G.stats().basicLifesteal || 0);
       if (lsB > 0) G.heal(dmg * lsB);
     }
-    e.flash = 0.12;
+    e.flash = dotHit ? 0.07 : 0.12;
     e.aggro = true;
     if (!noNum) {
-      if (dotHit) {
+      if (opts.dotTick) {
+        var _dcol = opts.dotKind === 2 ? '#8fe07f' : opts.dotKind === 4 ? '#ff8a72' : opts.dotKind === 1 ? '#ffa25c' : '#ffb27a';
+        G.text(e.x + rnd(-4, 4), e.y - e.r - 14, Math.round(dmg), _dcol, 13);
+        // DoT 数字寿命压到略短于结算间隔，避免前后两次数字叠在一起
+        var _dtt = G.texts[G.texts.length - 1];
+        if (_dtt) _dtt.dur = 0.55;
+      } else if (dotHit) {
         e.dotAcc = (e.dotAcc || 0) + dmg;
         if (!e.dotAt || G.time - e.dotAt >= 0.5) {
           G.text(e.x + rnd(-6, 6), e.y - e.r - 14, Math.round(e.dotAcc), '#ffb27a', 13);
@@ -1651,25 +1660,23 @@
       e.atkT = e.windup; e.atkDur = e.mon.windup || 0.6;
       if (e.flash > 0) e.flash -= dt;
       if (e.marked) { e.markT -= dt; if (e.markT <= 0) e.marked = false; }
-      if (e.burnT > 0) {
-        e.burnT -= dt;
-        G.hitEnemy(e, e.burnDps * dt, { silent: true });
-        // 灼烧飘字按敌人节流（最多 0.4s 一次），避免多目标同时燃烧时刷屏
-        e.burnTextCd = (e.burnTextCd || 0) - dt;
-        if (e.burnTextCd <= 0) {
-          e.burnTextCd = 0.4;
-          if (Math.random() < 0.55) G.text(e.x + rnd(-8, 8), e.y - e.r, '灼', '#ff9a5c', 11);
-        }
-      }
-      if (e.poisonT > 0) { e.poisonT -= dt; G.hitEnemy(e, e.poisonDps * (e.poisonStacks || 1) * dt, { silent: true }); }
+      // DoT（灼烧/中毒/流血）统一按 0.5s 汇总结算：伤害累加，到期一次性扣血 + 一次飘字 + 一次闪白
+      var _dotDmg = 0, _dotKind = 0;
+      if (e.burnT > 0) { e.burnT -= dt; _dotDmg += e.burnDps * dt; _dotKind |= 1; }
+      if (e.poisonT > 0) { e.poisonT -= dt; _dotDmg += e.poisonDps * (e.poisonStacks || 1) * dt; _dotKind |= 2; }
+      if (e.bleedT > 0) { e.bleedT -= dt; _dotDmg += e.bleedDps * dt; _dotKind |= 4; }
       if (e.poisonT <= 0 && e.poisonStacks) e.poisonStacks = 0;
-      if (e.bleedT > 0) {
-        e.bleedT -= dt;
-        G.hitEnemy(e, e.bleedDps * dt, { silent: true });
-        e.bleedTextCd = (e.bleedTextCd || 0) - dt;
-        if (e.bleedTextCd <= 0) {
-          e.bleedTextCd = 0.45;
-          if (Math.random() < 0.5) G.text(e.x + rnd(-8, 8), e.y - e.r, '血', '#e5452f', 11);
+      if (_dotDmg > 0) {
+        e.dotAcc = (e.dotAcc || 0) + _dotDmg;
+        if (e.dotNext == null) e.dotNext = 0.5 * (0.7 + Math.random() * 0.6);
+      }
+      if (e.dotAcc > 0) {
+        e.dotNext -= dt;
+        var _dotAlive = e.burnT > 0 || e.poisonT > 0 || e.bleedT > 0;
+        if (e.dotNext <= 0 || !_dotAlive) {
+          var _acc = e.dotAcc;
+          e.dotAcc = 0; e.dotNext = 0.5;
+          G.hitEnemy(e, _acc, { silent: true, dotTick: true, dotKind: _dotKind });
         }
       }
       if (e.frozenT > 0) { e.frozenT -= dt; if (e.frozenT <= 0) e.frozenT = 0; return; }

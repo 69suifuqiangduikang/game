@@ -78,7 +78,18 @@
       <button class="btn ghost" id="btn-help">操作说明</button>
       <button class="btn ghost" id="btn-title-dev">开发者</button>
     </div>
-    <p class="title-foot">WASD 移动 · 鼠标瞄准 · 左键按住蓄力、松开出招 · Q/E/R 技能 · 空格反向闪避 · Esc 暂停</p>
+    <div class="title-codex">
+      <button class="tcodex" id="btn-codex-class">
+        <span class="tcodex-i">⚔</span><span class="tcodex-k">职业档案</span><span class="tcodex-s">三种下潜者</span>
+      </button>
+      <button class="tcodex" id="btn-codex-skills">
+        <span class="tcodex-i">✶</span><span class="tcodex-k">技能图鉴</span><span class="tcodex-s">48 技能成长</span>
+      </button>
+      <button class="tcodex" id="btn-codex-stages">
+        <span class="tcodex-i">⌘</span><span class="tcodex-k">层域纪要</span><span class="tcodex-s">7 层 · 50 关</span>
+      </button>
+    </div>
+    <p class="title-foot">WASD 移动 · 鼠标瞄准 · 左键蓄力 · Q/E/F 小技能 · R 大招 · 空格闪避 · Esc 暂停</p>
   </div>
 </div>
 
@@ -126,6 +137,31 @@
           <span class="cc-tag">已解锁 · 点击或按 3</span>
         </div>
       </button>
+    </div>
+    <button class="btn ghost select-back" id="btn-select-back">← 返回标题</button>
+  </div>
+</div>
+
+<!-- 下潜档案 -->
+<div id="scr-codex" class="screen hidden">
+  <div class="panel wide codex-panel">
+    <div class="panel-head codex-head">
+      <div>
+        <p class="cdx-eyebrow">DESCENT · 下潜档案</p>
+        <h2 id="cdx-title">职业档案</h2>
+        <p class="sub" id="cdx-sub">开始之前，先看清三种下潜者。</p>
+      </div>
+      <span class="cdx-version">v1.0</span>
+    </div>
+    <div class="cdx-tabs" id="cdx-tabs">
+      <button class="cdx-tab on" data-tab="class"><span>01</span>职业档案</button>
+      <button class="cdx-tab" data-tab="skills"><span>02</span>技能图鉴</button>
+      <button class="cdx-tab" data-tab="stages"><span>03</span>层域纪要</button>
+    </div>
+    <div class="cdx-body" id="cdx-body"></div>
+    <div class="cdx-foot">
+      <span id="cdx-foot-note">开局前阅读 · 不影响当前下潜</span>
+      <button class="btn ghost" id="btn-codex-back">返回标题</button>
     </div>
   </div>
 </div>
@@ -372,9 +408,11 @@
       <div class="help-row"><kbd>W A S D</kbd><span>移动</span></div>
       <div class="help-row"><kbd>鼠标</kbd><span>瞄准方向</span></div>
       <div class="help-row"><kbd>左键</kbd><span>按住蓄力，松开出招；蓄满 2 倍伤害（三职业蓄力时长不同）</span></div>
-      <div class="help-row"><kbd>Q / E</kbd><span>两个小技能</span></div>
-      <div class="help-row"><kbd>R</kbd><span>大招 · 消耗怒气，冷却结束可再次施放</span></div>
+      <div class="help-row"><kbd>Q / E / F</kbd><span>三个小技能 · 按下瞄准，松开施放</span></div>
+      <div class="help-row"><kbd>R</kbd><span>大招 · 消耗职业资源，冷却结束可再次施放</span></div>
       <div class="help-row"><kbd>空格</kbd><span>向移动方向闪避（短暂无敌）</span></div>
+      <div class="help-row"><kbd>Tab</kbd><span>切换锁定目标；右键 / Esc 取消瞄准或吟唱</span></div>
+      <div class="help-row"><kbd>1 / 2 / 3</kbd><span>地图选门、升级三选一</span></div>
       <div class="help-row"><kbd>C</kbd><span>角色面板（属性 / 天赋 / 技能书 / 装备，战斗中打开会暂停）</span></div>
       <div class="help-row"><kbd>K</kbd><span>技能面板（用技能点激活、金币升级、装配 Q/E/R）</span></div>
       <div class="help-row"><kbd>Esc</kbd><span>暂停</span></div>

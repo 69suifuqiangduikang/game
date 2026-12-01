@@ -11,6 +11,42 @@
     shop: { icon: '⌂', name: '商店', desc: '购买装备与药水', color: '#68c98f' },
     boss: { icon: '♛', name: '守层者', desc: 'Boss 战 · 技能点 + 装备', color: '#e2574c' }
   };
+  var CLS_ORDER = ['warrior', 'ranger', 'mage'];
+  var CLS_UI = {
+    warrior: {
+      icon: '⚔', color: '#f0a43c',
+      tags: ['怒气', '护盾', '斩杀'],
+      play: '短扇形普攻贴脸压血，用盾击、铁壁吃下伤害，处决收掉残血。怒气就是爆发条：攒满再开剑刃风暴。腿短，别被远程放风筝。'
+    },
+    ranger: {
+      icon: '➶', color: '#8fe07f',
+      tags: ['专注', '穿透', '距离'],
+      play: '直线弹道，靠走位保持距离；重击蓄力可穿透，装备收益最高。被贴脸时用后跃、陷阱和疾跑重新拉开。'
+    },
+    mage: {
+      icon: '✶', color: '#b98cff',
+      tags: ['法力', '范围', '吟唱'],
+      play: '法弹偏弱，伤害主要来自技能。管理法力与冷却，重击在准心炸开范围伤害；吟唱与陨石需要站定，挑安全窗口再读条。'
+    }
+  };
+  var MODE_LABEL = { self: '自身', cone: '扇形', dir: '方向', ground: '落点', lock: '锁定', channel: '吟唱' };
+  var LAYER_META = [
+    { tag: '起点', desc: '矿道塌陷后的第一层。绿史莱姆与骷髅战士试探你的走位，门后多是普通怪群。' },
+    { tag: '远程压制', desc: '潮水灌进回廊，骷髅弓手开始占据长直通道，冲锋阵与远程压制轮换出现。' },
+    { tag: '盾阵 · 毒雾', desc: '骨堆与墓室构成的中层。盾阵、毒雾与自爆虫开始组合，精英门更值得赌。' },
+    { tag: '精英', desc: '地脉裂开，熔岩照亮精英的词缀。这一层起商店可能同时出现两家。' },
+    { tag: '三阶段', desc: '深渊的裂缝撕开地面，守层者的招式进入第二阶段，别把闪避交给运气。' },
+    { tag: '资源抉择', desc: '没有尽头的虚空回廊。事件与商店密度最高，也是最容易做出资源取舍的一层。' },
+    { tag: '终局', desc: '深渊之主的王座。最终守层者三段变招，50 关的终点。' }
+  ];
+  var EVENT_NOTE = {
+    blood: '献祭 30% 最大生命，换取力量。',
+    gambler: '押 200 金赌一把，输赢都不太体面。',
+    smith: '250 金升级装备，或熔掉一件装备换 1 技能点。',
+    spring: '回复生命，或最大生命 +8% / 移速 −10%。',
+    chest: '300 金 + 技能书，代价是 −18% 生命且下关敌人 +15%。',
+    arena: '重置天赋，或 1 技能点换 −12% 最大生命。'
+  };
   var TALENT_BRANCH = {};
   var BRANCH_PAL = {
     warrior: ['#f0a43c', '#6ec6ff', '#ff6b5c'],
@@ -142,6 +178,7 @@
     waveBanner: waveBanner,
     showClear: showClear,
     showTitle: showTitle,
+    showCodex: showCodex,
     showStats: showStats,
     showSkills: showSkills,
     showBestiary: showBestiary,
@@ -160,7 +197,7 @@
     resize();
     window.addEventListener('resize', resize);
 
-    ['title', 'select', 'map', 'shop', 'event', 'eventresult', 'loot', 'levelup', 'build', 'interlude', 'pause', 'dead', 'clear', 'help', 'saves', 'skills', 'stats', 'bestiary', 'devlock', 'dev'].forEach(function (n) {
+    ['title', 'select', 'codex', 'map', 'shop', 'event', 'eventresult', 'loot', 'levelup', 'build', 'interlude', 'pause', 'dead', 'clear', 'help', 'saves', 'skills', 'stats', 'bestiary', 'devlock', 'dev'].forEach(function (n) {
       screens[n] = $('scr-' + n);
     });
     els.toast = $('toast');
@@ -360,6 +397,235 @@
   function showSelect() {
     refreshTitle();
     show('select');
+  }
+
+  /* ---------------- 下潜档案 ---------------- */
+  var cdxTab = 'class', cdxClass = 'warrior', cdxSkillCls = 'warrior', cdxLayer = 1;
+
+  function cdxCost(sk, cls) {
+    var C = D.CLASSES[cls] || D.CLASSES.warrior;
+    if (sk.hpCost) return Math.round(sk.hpCost * 100) + '% 生命';
+    if (!sk.cost) return '无消耗';
+    return sk.cost + ' ' + (C.res || '资源');
+  }
+  function cdxGrowRate(sk) {
+    var g = (typeof sk.grow === 'number') ? sk.grow : 0.15;
+    return Math.round(g * 100);
+  }
+  function cdxGrowthRows(sk) {
+    var a = skStats(sk, 1), b = skStats(sk, 5), bm = {}, rows = [];
+    b.forEach(function (x) { bm[x[0]] = x[1]; });
+    a.forEach(function (x) {
+      if (bm[x[0]] != null && bm[x[0]] !== x[1]) rows.push([x[0], x[1], bm[x[0]]]);
+    });
+    return rows.slice(0, 3);
+  }
+  function cdxSkillCard(sk, cls) {
+    var C = D.CLASSES[cls] || D.CLASSES.warrior;
+    var rows = cdxGrowthRows(sk);
+    var ult = sk.slot === 'ult';
+    var grow = cdxGrowRate(sk);
+    var growCls = grow > 15 ? ' fast' : (grow < 15 ? ' slow' : '');
+    return '<article class="cdx-skill' + (ult ? ' ult' : '') + '">' +
+      '<div class="cdx-sk-h"><b>' + esc(sk.name) + '</b>' + (ult ? '<span class="cdx-ult">大招</span>' : '') +
+      '<em>' + (ult ? 'R' : 'Q / E / F') + '</em></div>' +
+      '<div class="cdx-sk-meta"><span>' + (MODE_LABEL[sk.mode] || sk.mode) + '</span>' +
+      '<span>' + cdxCost(sk, cls) + '</span><span>CD ' + sk.cd + 's</span>' +
+      '<span class="cdx-growth' + growCls + '">每级 +' + grow + '%</span></div>' +
+      '<p>' + esc(sk.desc) + '</p>' +
+      '<div class="cdx-grow"><i>Lv.1 → Lv.5</i>' +
+      (rows.length
+        ? rows.map(function (r) { return '<span>' + esc(r[0]) + ' <b>' + esc(r[1]) + '</b><em>→</em><b>' + esc(r[2]) + '</b></span>'; }).join('')
+        : '<span class="cdx-flat">机制型成长，详见技能说明</span>') +
+      '</div></article>';
+  }
+
+  function cdxClassTab() {
+    var C = D.CLASSES[cdxClass], ui = CLS_UI[cdxClass];
+    var html = '<div class="cdx-classpick">';
+    CLS_ORDER.forEach(function (k) {
+      var c = D.CLASSES[k], u = CLS_UI[k];
+      html += '<button class="cdx-class' + (k === cdxClass ? ' on' : '') + '" data-cls="' + k + '" style="--cc:' + u.color + '">' +
+        '<span class="ci">' + u.icon + '</span><b>' + c.name + '</b><i>' + c.role + '</i><em>' + u.tags.join(' · ') + '</em></button>';
+    });
+    html += '</div>';
+
+    var basicName = C.basic === 'arc' ? '短扇形' : (C.basic === 'shot' ? '直线单发' : '法弹');
+    var heavy = cdxClass === 'warrior'
+      ? '蓄力 ' + C.chargeMax + 's · ' + C.heavyRange + 'px / ' + C.heavyArc + '° · 击退'
+      : (cdxClass === 'ranger'
+        ? '蓄力 ' + C.chargeMax + 's · 穿透 2 个目标 · 移速 −' + Math.round(C.chargeSlow * 100) + '%'
+        : '蓄力 ' + C.chargeMax + 's · 准心 42→84px · 移速 −' + Math.round(C.chargeSlow * 100) + '%');
+
+    html += '<div class="cdx-hero"><div class="cdx-ident" style="--cc:' + ui.color + '">' +
+      '<h3>' + C.name + '<em>' + C.role + '</em></h3>' +
+      '<p>' + esc(C.desc) + ' ' + esc(ui.play) + '</p>' +
+      '<div class="cdx-tagrow">' + ui.tags.map(function (t) { return '<span class="cdx-tag">' + t + '</span>'; }).join('') + '</div>' +
+      '</div><div class="cdx-statgrid">' +
+      '<div class="cdx-stat"><i>生命</i><b>' + C.hp + '</b></div>' +
+      '<div class="cdx-stat"><i>攻击</i><b>' + C.atk + '</b></div>' +
+      '<div class="cdx-stat"><i>法强</i><b>' + C.ap + '</b></div>' +
+      '<div class="cdx-stat"><i>防御</i><b>' + C.def + '</b></div>' +
+      '<div class="cdx-stat"><i>移速</i><b>' + C.spd + '<em>px/s</em></b></div>' +
+      '<div class="cdx-stat"><i>暴击</i><b>' + pct(C.crit) + '</b></div>' +
+      '<div class="cdx-stat"><i>资源</i><b>' + C.resMax + '<em>' + C.res + '</em></b></div>' +
+      '<div class="cdx-stat"><i>装备收益</i><b>×' + C.coef.toFixed(2) + '</b></div>' +
+      '</div></div>';
+
+    var combatHtml = '<div class="cdx-combat">' +
+      '<div class="cdx-com"><i>普攻 · ' + basicName + '</i><b>' + C.basicRange + 'px · ' + C.basicCd + 's</b>' +
+      '<span>命中回复 ' + C.resPerHit + ' 点' + C.res + '；重击是主要的清场与起手手段。</span></div>' +
+      '<div class="cdx-com"><i>重击 · 按住左键</i><b>' + esc(heavy) + '</b>' +
+      '<span>蓄力时移速降低，松手打出；取消蓄力不消耗资源。</span></div></div>';
+
+    var sig = { warrior: ['w_whirl', 'w_bash', 'w_ironwall', 'w_execute', 'w_storm'], ranger: ['r_triple', 'r_pierce', 'r_trap', 'r_mark', 'r_snipe'], mage: ['m_fireball', 'm_ice', 'm_blink', 'm_frostnova', 'm_blizzard'] }[cdxClass];
+    html += '<div class="cdx-h"><span>代表技能</span><button class="cdx-linkbtn" data-act="allskills" data-cls="' + cdxClass + '">查看' + C.name + '全部 16 个技能 →</button></div><div class="cdx-sig">';
+    sig.forEach(function (id) {
+      var sk = D.SKILL_MAP[id];
+      if (!sk) return;
+      html += '<div class="cdx-sigcard"><header><b>' + esc(sk.name) + '</b><em>' + (sk.slot === 'ult' ? 'R · 大招' : (MODE_LABEL[sk.mode] || sk.mode)) + '</em></header>' +
+        '<p>' + esc(sk.desc) + '</p></div>';
+    });
+    html += '</div>';
+    html += combatHtml;
+    return html;
+  }
+
+  function cdxSkillsTab() {
+    var C = D.CLASSES[cdxSkillCls] || D.CLASSES.warrior;
+    var html = '<div class="cdx-h"><span>成长规则</span><em>所有数值与实战同源</em></div>' +
+      '<div class="cdx-rules">' +
+      '<div class="cdx-rule"><i>伤害 / 护盾 / 增益</i><b>×1.15 / 级</b><span>Lv.5 是 Lv.1 的 1.6 倍</span></div>' +
+      '<div class="cdx-rule"><i>范围半径</i><b>+6% / 级</b><span>落点、光环与爆炸同步扩大</span></div>' +
+      '<div class="cdx-rule"><i>持续 / 控制 / 位移</i><b>+5% / 级</b><span>眩晕、减速、位移距离都受益</span></div>' +
+      '<div class="cdx-rule"><i>数量</i><b>每 2 级 +1</b><span>只作用于多发、多段的技能</span></div>' +
+      '</div>' +
+      '<div class="cdx-callout"><b>例外：</b>闪电链每级 +45%，奥术飞弹 +25%，陨石 +12%。成长率不同，以卡片上的 Lv.1 → Lv.5 为准。</div>' +
+      '<div class="cdx-h"><span>解锁与升级</span><em>金币只用于升级</em></div>' +
+      '<div class="cdx-eco">' +
+      '<div class="cdx-rule"><i>激活小技能</i><b>3 技能点</b><span>装配到 Q / E / F</span></div>' +
+      '<div class="cdx-rule"><i>激活大招</i><b>6 技能点</b><span>只能装配到 R</span></div>' +
+      '<div class="cdx-rule"><i>升级费用</i><b>150 / 300 / 600 / 1000</b><span>依次升到 Lv.2–Lv.5</span></div>' +
+      '</div>' +
+      '<div class="cdx-chips">';
+    CLS_ORDER.forEach(function (k) {
+      var c = D.CLASSES[k], u = CLS_UI[k];
+      html += '<button class="cdx-chip' + (k === cdxSkillCls ? ' on' : '') + '" data-cls="' + k + '">' + u.icon + ' ' + c.name + '</button>';
+    });
+    html += '</div><div class="cdx-h"><span>' + C.name + ' · 技能图鉴</span><em>12 小技能 · 4 大招</em></div><div class="cdx-skillgrid">';
+    D.skillsOf(cdxSkillCls).forEach(function (sk) { html += cdxSkillCard(sk, cdxSkillCls); });
+    html += '</div>';
+    return html;
+  }
+
+  function cdxStagesTab() {
+    var total = 0;
+    for (var i = 1; i <= 7; i++) total += D.stagesInLayer(i);
+    var html = '<div class="cdx-overview">' +
+      '<div class="cdx-ov"><i>层域</i><b>7 层</b><span>碎石地窖 → 王座之间</span></div>' +
+      '<div class="cdx-ov"><i>关卡</i><b>' + total + ' 关</b><span>5 / 5 / 6 / 7 / 8 / 9 / 10</span></div>' +
+      '<div class="cdx-ov"><i>守层者</i><b>5 原型</b><span>第 7 层 · 深渊之主</span></div>' +
+      '</div><div class="cdx-h"><span>七层进度</span><em>点击查看当层</em></div><div class="cdx-layers">';
+    LAYER_META.forEach(function (m, idx) {
+      var n = idx + 1;
+      html += '<button class="cdx-layer' + (n === cdxLayer ? ' on' : '') + (n === 7 ? ' final' : '') + '" data-layer="' + n + '">' +
+        '<span class="ln">LAYER 0' + n + '</span><b>' + LAYER_NAMES[idx] + '</b><i>' + D.stagesInLayer(n) + ' 关</i><em>' + m.tag + '</em></button>';
+    });
+    html += '</div>';
+
+    var meta = LAYER_META[cdxLayer - 1];
+    var boss = cdxLayer === 7 ? '深渊之主 · 三阶段' : '5 个原型轮换 · 三阶段';
+    var shopNote = cdxLayer >= 4 ? '第 3 间保底 · 最多 2 家' : '第 3 间保底 · 1 家';
+    html += '<div class="cdx-layer-detail"><div><h3>第 ' + cdxLayer + ' 层 · ' + LAYER_NAMES[cdxLayer - 1] + '<span>' + meta.tag + '</span></h3>' +
+      '<p>' + meta.desc + '</p></div><div class="cdx-facts">' +
+      '<div class="cdx-fact"><i>关卡数</i><b>' + D.stagesInLayer(cdxLayer) + ' 关</b></div>' +
+      '<div class="cdx-fact"><i>每关门数</i><b>2–3 扇</b></div>' +
+      '<div class="cdx-fact"><i>商店</i><b>' + shopNote + '</b></div>' +
+      '<div class="cdx-fact"><i>守层者</i><b>' + boss + '</b></div>' +
+      '</div></div>';
+
+    html += '<div class="cdx-h"><span>门型与概率</span><em>同关不重复</em></div><div class="cdx-doors">';
+    [['battle', '55%'], ['elite', '15%'], ['event', '20%'], ['shop', '10%'], ['boss', '末关']].forEach(function (x) {
+      var info = DOOR_INFO[x[0]];
+      html += '<div class="cdx-door" style="--dc:' + info.color + '"><span class="di">' + info.icon + '</span>' +
+        '<b>' + info.name + '</b><em>' + x[1] + '</em><span>' + info.desc + '</span></div>';
+    });
+    html += '</div><div class="cdx-callout"><b>路线：</b>第 3 间商店保底，第 4 层起每层最多 2 家；末关固定 Boss。战利品三选一：技能书 ×2 选 1 / 精进 / 盘缠 +120 金。</div>';
+
+    html += '<div class="cdx-h"><span>事件</span><em>每次遇到可从选项中选择</em></div><div class="cdx-events">';
+    D.EVENTS.forEach(function (ev) {
+      html += '<div class="cdx-event"><b>' + esc(ev.name) + '</b><span>' + esc(EVENT_NOTE[ev.id] || ev.desc) + '</span></div>';
+    });
+    html += '</div><div class="cdx-h"><span>守层者</span><em>第 7 层为最终战</em></div><div class="cdx-bosses">';
+    D.BOSSES.forEach(function (b) {
+      html += '<span class="cdx-boss' + (b.final ? ' final' : '') + '">' + esc(b.name) + (b.final ? ' · 最终' : '') + '</span>';
+    });
+    html += '</div><div class="cdx-callout"><b>金币：</b>普通怪 6 + 2×(层−1) · 精英 60 + 18×(层−1) · Boss 220 + 80×(层−1)，另加清层 220。Boss 还掉落技能点 / 天赋点 / 装备并回复 30% 生命。</div>';
+    return html;
+  }
+
+  function cdxWire() {
+    var body = $('cdx-body');
+    if (!body) return;
+    Array.prototype.forEach.call(body.querySelectorAll('.cdx-class'), function (b) {
+      b.onclick = function () {
+        cdxClass = b.getAttribute('data-cls');
+        if (cdxTab === 'skills') cdxSkillCls = cdxClass;
+        renderCodex(true);
+      };
+    });
+    Array.prototype.forEach.call(body.querySelectorAll('.cdx-chip'), function (b) {
+      b.onclick = function () { cdxSkillCls = b.getAttribute('data-cls'); renderCodex(true); };
+    });
+    Array.prototype.forEach.call(body.querySelectorAll('.cdx-layer'), function (b) {
+      b.onclick = function () { cdxLayer = +b.getAttribute('data-layer'); renderCodex(true); };
+    });
+    var all = body.querySelector('[data-act="allskills"]');
+    if (all) all.onclick = function () {
+      cdxSkillCls = all.getAttribute('data-cls');
+      cdxTab = 'skills';
+      renderCodex(false);
+    };
+  }
+
+  function renderCodex(keepScroll) {
+    var body = $('cdx-body');
+    if (!body) return;
+    var sc = keepScroll ? body.scrollTop : 0;
+    var titles = {
+      class: ['职业档案', '开始之前，先看清三种下潜者。'],
+      skills: ['技能图鉴', '48 个技能 · Lv.1 → Lv.5 的成长、解锁与升级。'],
+      stages: ['层域纪要', '7 层 50 关 · 门、商店、事件与守层者。']
+    };
+    $('cdx-title').textContent = titles[cdxTab][0];
+    $('cdx-sub').textContent = titles[cdxTab][1];
+    Array.prototype.forEach.call(document.querySelectorAll('.cdx-tab'), function (b) {
+      b.classList.toggle('on', b.getAttribute('data-tab') === cdxTab);
+    });
+    body.innerHTML = cdxTab === 'class' ? cdxClassTab() : (cdxTab === 'skills' ? cdxSkillsTab() : cdxStagesTab());
+    if (sc) body.scrollTop = sc;
+    var note = $('cdx-foot-note');
+    var syncFoot = function () {
+      var scrollable = body.scrollHeight > body.clientHeight + 4;
+      var atEnd = body.scrollTop + body.clientHeight >= body.scrollHeight - 2;
+      body.classList.toggle('can-scroll', scrollable && !atEnd);
+      if (note) {
+        note.textContent = !scrollable ? '开局前阅读 · 不影响当前下潜'
+          : (atEnd ? '已到档案末尾 · 不影响当前下潜' : '↓ 向下滚动查看完整档案 · 不影响当前下潜');
+        note.classList.toggle('is-scroll', scrollable && !atEnd);
+      }
+    };
+    body.onscroll = syncFoot;
+    // 面板从 display:none 显示后，高度要等下一帧才稳定
+    requestAnimationFrame(syncFoot);
+    cdxWire();
+  }
+
+  function showCodex(tab) {
+    if (tab) cdxTab = tab;
+    if (cdxTab === 'skills') cdxSkillCls = cdxClass;
+    renderCodex(false);
+    show('codex');
   }
 
   /* ---------------- 地图 ---------------- */
@@ -1375,6 +1641,7 @@
         if (G.player && G.player.channel) { G.cancelCast(); return; }
         if (cur === 'devlock') { closeDevLock(); return; }
         if (cur === 'dev') { if (G && G.run) { G.state = 'play'; show('play'); } else show('title'); return; }
+        if (cur === 'select' || cur === 'codex') { showTitle(); return; }
         if (cur === 'pause') { G.state = 'play'; show('play'); }
         else if (cur === 'play') { G.state = 'pause'; showPause(); }
         else if (cur === 'build') { show('map'); }
@@ -1386,6 +1653,10 @@
       if (cur === 'levelup' && ['1', '2', '3'].indexOf(k) >= 0) {
         var t = G.levelChoices[+k - 1];
         if (t) G.takeTalent(t.id);
+        return;
+      }
+      if (cur === 'select' && ['1', '2', '3'].indexOf(k) >= 0) {
+        G.newRun(CLS_ORDER[+k - 1]);
         return;
       }
       if (k === 'k' && (cur === 'map' || cur === 'pause' || cur === 'play')) { showSkills(cur); return; }
@@ -1447,6 +1718,20 @@
     $('btn-help').onclick = function () { helpBack = 'title'; showHelp(); };
     $('btn-help-back').onclick = function () { show(helpBack || 'title'); };
     $('btn-saves-back').onclick = function () { show('title'); };
+
+    /* 下潜档案 */
+    $('btn-codex-class').onclick = function () { showCodex('class'); };
+    $('btn-codex-skills').onclick = function () { showCodex('skills'); };
+    $('btn-codex-stages').onclick = function () { showCodex('stages'); };
+    $('btn-codex-back').onclick = showTitle;
+    $('btn-select-back').onclick = showTitle;
+    $('cdx-tabs').addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('.cdx-tab') : null;
+      if (!b) return;
+      cdxTab = b.getAttribute('data-tab');
+      if (cdxTab === 'skills') cdxSkillCls = cdxClass;
+      renderCodex(false);
+    });
 
     /* 选职业 */
     Array.prototype.forEach.call(document.querySelectorAll('.class-card:not(.locked)'), function (card) {

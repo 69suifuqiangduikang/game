@@ -210,6 +210,16 @@ DSC.game.debug.bossMove('laser')    // 强制 Boss 出招
 
 > 无头 Chrome 会把 `requestAnimationFrame` 节流到约 1 fps，自动化测试必须用 `tick()` 推进，不能等真实时间。
 
+真浏览器脚本示例（路径按本机调整）：
+
+```bash
+node tools/cdp.js "file:///E:/dsh-dev/game/index.html" 1500 previews/shot.png /tmp/expr.js
+```
+
+`expr.js` 里写要在页面中执行的表达式，例如上面那串 `DSC.game.debug` 调用。
+
+`verify.js` 的 147 项覆盖：标题→选职业→开局的真实点击链路、开局属性与技能、清关进入间隙界面、间隙「角色强化 ↔ 返回」往返、商店购买与装备、战术手册 +1 SP、技能激活与升级、天赋树加点（前置门、大天赋首级 2 点、交叉需两叉、洗点）、蓄力重击 ≥1.8×、6 种精英词缀、Boss 二阶段与招式（弹幕 / 箭雨 / 塌方 / 敌方弹丸命中 / 读条打断）、最终 Boss 与通关 meta、药水与事件、6 槽装备与唯一词条、存档写入。
+
 ---
 
 ## 8. 扩展指南
