@@ -171,7 +171,7 @@
       aim: -Math.PI / 2, faceLeft: false, moving: false, walkPhase: 0,
       atkT: 0, atkDur: 0.3, atkCd: 0, charge: 0, charging: false,
       invuln: 0, dashT: 0, dashCd: 0, dashDir: 0, dashPower: 0,
-      shield: 0, shieldT: 0, buffs: [], hitFlash: 0, regenT: 0,
+      shield: 0, shieldT: 0, shields: [], buffs: [], hitFlash: 0, regenT: 0,
       blockCd: 0, nextHit: 0, nextHitT: 0, comboCount: 0, lowHpShieldCd: 0,
       drT: 0, drV: 0, shieldBreakInvuln: 0, resOnHit: 0
     };
@@ -197,6 +197,7 @@
     if (out.critDmgAdd) out.critDmg = (out.critDmg || 1.5) + out.critDmgAdd;
     if (G.run.flags.desperate && G.player.hp / G.player.hpMax < 0.3) out.dmgPct += (G.run.flags.desperate || 0.3);
     if (G.run.flags.boil && G.player.stacks > 0) out.dmgPct += Math.min(G.player.stacks, G.run.flags.boil) * 0.03;
+    if (G.run.flags.lowdef && G.player.hp / G.player.hpMax < 0.35) out.def *= 1.3;
     return out;
   };
 
@@ -211,10 +212,11 @@
     var dmg = raw * G.defMul(e, pen);
     dmg *= (1 + (st.dmgPct || 0)) * mult;
     if (G.run.flags.lowhp20 && e && e.hp / e.max < 0.35) dmg *= 1.2;
-    var crit = Math.random() < (st.crit + (st.focusstack ? Math.min(10, G.player.focus || 0) * st.focusstack : 0));
+    var crit = Math.random() < st.crit;
     if (crit) {
       dmg *= st.critDmg;
       if (st.critHeal) G.heal(G.player.hpMax * st.critHeal);
+      if (G.run.flags.critspd) { G.player.critSpdT = 3; G.player.critSpdStacks = Math.min(3, (G.player.critSpdStacks || 0) + 1); }
     }
     return { dmg: dmg, crit: crit };
   };
@@ -230,8 +232,12 @@
     else dmg = atk * power * (1 + (st.skillDmgPct || 0)) * (1 + (st.dmgPct || 0)) * G.defMul(e, st.spellPen);
     if (G.run.flags.overflow && G.player.res >= st.resMax * 0.95) dmg *= (1 + G.run.flags.overflow);
     if (e.frostStacks) dmg *= (1 + 0.05 * e.frostStacks);
-    var crit = Math.random() < st.crit;
-    if (crit) dmg *= st.critDmg;
+    var critChance = st.crit + ((G.run.flags.icefire && e.burnT > 0) ? 0.10 : 0);
+    var crit = Math.random() < critChance;
+    if (crit) {
+      dmg *= st.critDmg;
+      if (G.run.flags.critspd) { G.player.critSpdT = 3; G.player.critSpdStacks = Math.min(3, (G.player.critSpdStacks || 0) + 1); }
+    }
     var ls = isMagic ? st.spellLifesteal : st.lifesteal;
     if (ls) G.heal(dmg * ls);
     G.hitEnemy(e, dmg, { crit: crit, skill: true, resGain: opts.resGain, resTick: opts.resTick });
@@ -240,7 +246,14 @@
 
   G.hitEnemy = function (e, dmg, opts) {
     opts = opts || {};
-    if (opts.basic && G.stats().focusstack) G.player.focus = Math.min(10, (G.player.focus || 0) + 1);
+    if ((opts.basic || opts.skill) && e) {
+    var _fs = G.stats();
+    if (_fs.focusCap) {
+      var _p = G.player;
+      if (_p.focusUid !== e.uid) { _p.focusUid = e.uid; _p.focus = 1; }
+      else _p.focus = Math.min(_fs.focusCap, (_p.focus || 0) + 1);
+    }
+  }
     if (!e || e.dead) return;
     if (!isFinite(dmg) || dmg <= 0) return;
     if (e.invuln > 0) return;
@@ -258,9 +271,10 @@
       if (fl0.overload) dmg *= 1 + fl0.overload;
       if (e.marked && e.markAmp) dmg *= 1 + e.markAmp;
       var st0 = G.stats();
+      if (st0.focusDmg && G.player.focus > 1) dmg *= 1 + Math.min(st0.focusCap, G.player.focus - 1) * st0.focusDmg;
       if (st0.highhp && e.max && e.hp / e.max >= 0.6) dmg *= 1 + st0.highhp;
-      if (st0.weakamp && ((e.slowT || 0) > 0 || (e.stun || 0) > 0 || (e.frozenT || 0) > 0)) dmg *= 1 + st0.weakamp;
-      if (fl0.resonance && e.burnT > 0 && ((e.slowT || 0) > 0 || (e.frozenT || 0) > 0)) dmg *= 1 + fl0.resonance;
+      if (st0.weakamp && ((e.slowT || 0) > 0 || (e.stun || 0) > 0 || (e.frozenT || 0) > 0 || (e.freezeT || 0) > 0)) dmg *= 1 + st0.weakamp;
+      if (fl0.resonance && e.burnT > 0 && ((e.slowT || 0) > 0 || (e.frozenT || 0) > 0 || (e.freezeT || 0) > 0)) dmg *= 1 + fl0.resonance;
       if (st0.arcanesurge && G.player.surge) dmg *= 1 + st0.arcanesurge * G.player.surge;
       if (opts.skill && fl0.twist) G.status(e, 'slow', 1.5, fl0.twist);
     }
@@ -340,6 +354,11 @@
   };
 
   G.killEnemy = function (e) {
+    if (G.run && G.run.flags) {
+      var _kr = G.player;
+      if (G.run.flags.killrush) _kr.killrushT = 2;
+      if (G.run.flags.hunterinstinct) { G.heal(_kr.hpMax * 0.02); G.gainRes(8); }
+    }
     if (e.dead) return;
     e.dead = true;
     if (D.monDeath) D.monDeath(G, e);
@@ -504,8 +523,14 @@
     }
     if (Math.random() < st.dodge) { G.text(p.x, p.y - 30, '闪避', '#9fe6ff'); return; }
     if (p.shield > 0) {
-      var absorb = Math.min(p.shield, n);
-      p.shield -= absorb; n -= absorb;
+      var absorb = 0;
+      for (var _si2 = 0; _si2 < (p.shields || []).length && n > 0; _si2++) {
+        var _sk = p.shields[_si2];
+        var _take = Math.min(_sk.amt, n);
+        _sk.amt -= _take; n -= _take; absorb += _take;
+      }
+      p.shields = (p.shields || []).filter(function (s) { return s.amt > 0; });
+      syncShield(p);
       if (absorb > 0) G.text(p.x, p.y - 30, '-' + Math.round(absorb), '#7fd0ff');
       if (p.resOnHit) G.gainRes(p.resOnHit);
       if (p.shield <= 0 && p.shieldBreakInvuln > 0) {
@@ -538,6 +563,8 @@
     if (st.def > 0 && n >= 1) n = Math.max(1, n - st.def);
     n *= (1 + (st.dmgTakenPct || 0));
     if (p.drT > 0 && p.drV > 0) { n *= (1 - p.drV); G.text(p.x, p.y - 52, '减伤', '#9fd6ff', 11); }
+    var _bdr = Math.min(0.8, st.dr || 0);
+    if (_bdr > 0 && n > 0) n *= (1 - _bdr);
     if (n <= 0) return;
     p.hp -= n;
     if (p.hp < 0) p.hp = 0;
@@ -587,10 +614,27 @@
     if (n >= 1) G.text(p.x, p.y - 36, '+' + Math.round(n), '#8fe38f', 14);
   };
 
+  function syncShield(p) {
+    var tot = 0, mx = 0;
+    (p.shields || []).forEach(function (s) {
+      if (s.amt > 0) { tot += s.amt; if (s.t > mx) mx = s.t; }
+    });
+    p.shield = tot; p.shieldT = mx;
+  }
+  G.syncShield = function () { if (G.player) syncShield(G.player); };
+  /* 叠加护盾：每次独立计时，受击按先到先扣 */
+  G.addShield = function (n, dur) {
+    if (!(n > 0)) return;
+    var p = G.player;
+    p.shields = p.shields || [];
+    p.shields.push({ amt: n, t: dur || 6, dur: dur || 6 });
+    syncShield(p);
+  };
   G.shield = function (n, dur, opts) {
     opts = opts || {};
-    G.player.shield = Math.max(G.player.shield, n);
-    G.player.shieldT = dur;
+    if (!(n > 0)) return;
+    G.player.shields = [{ amt: n, t: dur || 6, dur: dur || 6 }];
+    syncShield(G.player);
     G.player.shieldBreakInvuln = opts.breakInvuln || 0;
     G.player.resOnHit = opts.resOnHit || 0;
     if (opts.dr) { G.player.drT = Math.max(G.player.drT || 0, dur); G.player.drV = opts.dr; }
@@ -601,7 +645,7 @@
     var b = { stats: {}, t: dur, dur: dur, scale: scale || 1 };
     for (var k in stats) {
       var v = stats[k];
-      if (typeof v === 'number' && k !== 'slowImmune' && k !== 'undying') v = v * (scale || 1);
+      if (typeof v === 'number' && k !== 'slowImmune' && k !== 'undying' && k !== 'dr' && k !== 'costMul' && k !== 'cdrPct') v = v * (scale || 1);
       b.stats[k] = v;
     }
     if (s && s.drain) b.drain = s.drain;
@@ -619,7 +663,14 @@
     if (e.boss) dur *= 0.5;
     if (_st.ccDurPct) dur *= 1 + _st.ccDurPct;
     var _dotMul = 1 + (_st.dotDmgPct || 0);
-    if (kind === 'stun' || kind === 'freeze') e.stun = Math.max(e.stun || 0, dur);
+    if (kind === 'stun') e.stun = Math.max(e.stun || 0, dur);
+    if (kind === 'freeze') {
+      var _fzDur = dur * (1 + (G.run.flags.freezeamp || 0));
+      e.freezeT = Math.max(e.freezeT || 0, _fzDur);
+      G.text(e.x, e.y - e.r - 34, '冻结', '#9fd8ff', 13);
+      G.fxRing(e.x, e.y, e.r + 14, '#9fd8ff');
+      return;
+    }
     if (kind === 'slow') { e.slowT = dur; e.slowV = Math.min(0.75, (val || 0.4) * (G.run.flags.slow50 ? 1.5 : 1)); }
     if (kind === 'burn') { e.burnT = dur; e.burnDps = (val || 0) * (G.run.flags.burndmg50 ? 1.5 : 1) * _dotMul; }
     if (kind === 'poison') {
@@ -641,7 +692,13 @@
     G.player.res = Math.min(st.resMax, G.player.res + n * (1 + (st.resRegenPct || 0)) + (G.player.resRegenBonus || 0));
     if (G.run.flags.overflow) {
       var over = Math.max(0, n - (G.player.res - before));
-      if (over > 0) G.player.shield = Math.min(G.player.hpMax * 0.15, (G.player.shield || 0) + over * 0.5);
+      if (over > 0) {
+        // 法力溢出：每次溢出都按法强 60% 生成一层护盾，可叠加、独立 5s 计时
+        var cap = G.player.hpMax * 0.15;
+        var room = Math.max(0, cap - (G.player.shield || 0));
+        var gain = Math.min(room, (st.ap || 0) * 0.6);
+        if (gain > 0) G.addShield(gain, 5);
+      }
     }
   };
 
@@ -659,7 +716,7 @@
     if (!fl) return false;
     if (!heavy) {
       if (fl < 2) return false;
-      if (fl < 3 && G.run.rng() > 0.5) return false;
+      if (fl < 3 && G.stageRng() > 0.5) return false;
     }
     G.knock(e, heavy ? 120 : 78, dir || G.player.aim);
     return true;
@@ -725,6 +782,7 @@
   G.resumeRun = function (rec) {
     G.run = D.loadSave(rec);
     G.player = makePlayer(G.run);
+    if (G.run.dead && G.run.checkpoint) { G.retryStage(); return; }
     G.enterStage(G.run.stage || 0, true);
     G.state = 'play';
     D.UI.show('play');
@@ -740,6 +798,8 @@
     if (!st) { D.genLayer(run); st = D.currentStage(run); }
     if (!st.doorType) st.doorType = (st.doors && st.doors[0] && st.doors[0].type) || 'battle';
     var type = st.doorType;
+    G.stageRng = D.mulberry32(D.stageSeed(run.seed, run.layer, idx, type));
+    if (!restore) run.checkpoint = D.snapshotRun(run);
     G.bossFight = type === 'boss';
     G.room = makeRoom(G.bossFight);
     G.enemies = []; G.shots = []; G.effects = []; G.traps = []; G.summons = []; G.texts = []; G.rings = []; G.strikes = []; G.bombs = [];
@@ -767,7 +827,7 @@
 
   G.startBattle = function () {
     var run = G.run;
-    var waves = 2 + Math.floor(G.run.rng() * 3);
+    var waves = 2 + Math.floor(G.stageRng() * 3);
     G.planWaves(waves, false);
     G.toast('第 ' + (run.stage + 1) + ' 关 · 战斗');
   };
@@ -781,7 +841,7 @@
     G.waveQueue = [];
     var run = G.run;
     for (var i = 0; i < n; i++) {
-      var count = run.layer >= 5 ? (6 + Math.floor(G.run.rng() * 3) + Math.floor((run.layer - 1) * 1.2)) : (5 + Math.floor(G.run.rng() * 4) + (run.layer - 1));
+      var count = run.layer >= 5 ? (6 + Math.floor(G.stageRng() * 3) + Math.floor((run.layer - 1) * 1.2)) : (5 + Math.floor(G.stageRng() * 4) + (run.layer - 1));
       if (i === n - 1) count += 1;
       var theme = null;
       if (run.layer >= 3) {
@@ -790,7 +850,7 @@
           return t.min <= run.layer && t.kinds.every(function (k) { return pool.indexOf(k) >= 0; });
         });
         if (cands.length) {
-          if (i === 0 || G.run.rng() < 0.55) theme = cands[Math.floor(G.run.rng() * cands.length)];
+          if (i === 0 || G.stageRng() < 0.55) theme = cands[Math.floor(G.stageRng() * cands.length)];
         }
       }
       G.waveQueue.push({ count: count, elite: elite && i === 0, spawned: 0, total: count, theme: theme });
@@ -836,7 +896,7 @@
     if (affix.indexOf('shield') >= 0) hp *= 1.15;
     if (affix.indexOf('split') >= 0) hp *= 0.9;
     var a = G.room.arena;
-    var ang = G.run.rng() * Math.PI * 2, rad = a.r * (0.55 + G.run.rng() * 0.38);
+    var ang = G.stageRng() * Math.PI * 2, rad = a.r * (0.55 + G.stageRng() * 0.38);
     var sx = Math.max(34 + mon.r, Math.min(G.room.w * T - 34 - mon.r, a.x + Math.cos(ang) * rad));
     var sy = Math.max(34 + mon.r, Math.min(G.room.h * T - 34 - mon.r, a.y + Math.sin(ang) * rad));
     var e = {
@@ -853,7 +913,7 @@
     e.layer = L;
     e.mv = [];
     if (mon.tiers) for (var ti = 0; ti < mon.tiers.length; ti++) { var tr = mon.tiers[ti]; if (L >= tr.at) { tr.moves.forEach(function (m) { if (e.mv.indexOf(m) < 0) e.mv.push(m); }); } }
-    e.eliteAct = elite ? ['reinforce', 'shieldcast', 'charge'][Math.floor(G.run.rng() * 3)] : null;
+    e.eliteAct = elite ? ['reinforce', 'shieldcast', 'charge'][Math.floor(G.stageRng() * 3)] : null;
     if (elite && affix.indexOf('shield') >= 0) e.shield = hp * 0.25;
     if (run.flags.drill) {}
     for (var fi = 0; fi < G.effects.length; fi++) {
@@ -866,9 +926,9 @@
 
   function pickAffix() {
     var pool = ['rage', 'shield', 'split', 'leech', 'thorn', 'frost'];
-    var one = pool[Math.floor(G.run.rng() * pool.length)];
-    if (G.run.layer >= 5 && G.run.rng() < 0.4) {
-      var two = pool[Math.floor(G.run.rng() * pool.length)];
+    var one = pool[Math.floor(G.stageRng() * pool.length)];
+    if (G.run.layer >= 5 && G.stageRng() < 0.4) {
+      var two = pool[Math.floor(G.stageRng() * pool.length)];
       if (two !== one) return [one, two];
     }
     return [one];
@@ -979,9 +1039,16 @@
       if (G.stance.id && G.cds[G.stance.id] > 0) { G.cds[G.stance.id] *= 0.7; G.text(G.player.x, G.player.y - 40, '姿态未触发 · 返还冷却', '#ffd479', 11); }
       G.stance = null;
     }
-    p.shieldT = Math.max(0, p.shieldT - dt);
-    if (p.shieldT <= 0) p.shield = 0;
+    if (p.shields && p.shields.length) {
+      for (var _si = p.shields.length - 1; _si >= 0; _si--) {
+        p.shields[_si].t -= dt;
+        if (p.shields[_si].t <= 0 || p.shields[_si].amt <= 0) p.shields.splice(_si, 1);
+      }
+      syncShield(p);
+    }
     if (p.hitFlash > 0) p.hitFlash -= dt;
+    p.critSpdT = Math.max(0, (p.critSpdT || 0) - dt);
+    p.killrushT = Math.max(0, (p.killrushT || 0) - dt);
 
     // 蓄力/攻击
     if (G.chargeShot) {
@@ -1124,7 +1191,8 @@
     var chMul = 1 + chT;                       // 满蓄 2.0×
     p.atkT = c.basicCd * (1 - Math.min(0.5, st.atkSpdPct || 0)) * 0.55 * (heavy ? 1.35 : 1);
     var _stackSpd = G.run.flags.killstack ? Math.min(0.5, (p.stacks || 0) * G.run.flags.killstack) : 0;
-    p.atkCd = (c.basicCd + (heavy ? cfg.recovery : 0)) * (1 - Math.min(0.7, (st.atkSpdPct || 0) + _stackSpd));
+    var _tempSpd = (p.critSpdT > 0 ? 0.08 * (p.critSpdStacks || 0) : 0) + (p.killrushT > 0 ? 0.12 : 0);
+    p.atkCd = (c.basicCd + (heavy ? cfg.recovery : 0)) * (1 - Math.min(0.85, (st.atkSpdPct || 0) + _stackSpd + _tempSpd));
     p.charging = false; p.charge = 0;
     p.comboCount = (p.comboCount || 0) + 1;
     p.attackN = (p.attackN || 0) + 1;
@@ -1142,6 +1210,7 @@
       list.forEach(function (e) {
         var r = G.basicDamage(e, (heavy ? chMul * (1 + (st.heavyDmg || 0)) : 1) * _nh);
         G.hitEnemy(e, r.dmg, { crit: r.crit, basic: true });
+        if (heavy && G.run.flags.aftershock) G.status(e, 'slow', 1.5, 0.25);
         G.tryKnock(e, heavy, p.aim);
         if (G.run.flags.basicburn) G.status(e, 'burn', 3, st.atk * G.run.flags.basicburn);
         if (G.run.flags.basicslow) G.status(e, 'slow', 2, G.run.flags.basicslow);
@@ -1157,10 +1226,18 @@
       if (splash) G.enemiesInRadius(p.x, p.y, 90).forEach(function (e) { G.hitEnemy(e, st.atk * splash, {}); });
       var _avOn = !!(p.buffBig && p.buffBig.some(function (bb) { return bb.kind === 'avatar'; }));
       if (_avOn) {
-        // 天神下凡：刀锋额外带一道金色圣光
-        G.fxSlash(p.x, p.y - 8, p.aim, reach * 1.06, 120, '#ffcf6a', '#ffe9b0');
-        G.fxRing(p.x, p.y - 8, reach * 0.6, '#ffd479', 0.26);
-        G.fxBurst(p.x + Math.cos(p.aim) * reach * 0.5, p.y - 8 + Math.sin(p.aim) * reach * 0.5, 6, '#fff0c2', 150);
+        // 天神下凡：每一刀带三层金色圣光——宽外弧、快刃光、贴身细刃，外加地面圣环与扇形火星
+        G.rings.push({ slash: true, x: p.x, y: p.y - 8, aim: p.aim - 0.13, r: reach * 1.18, a: 126 * Math.PI / 180, t: 0, dur: 0.24, color: '#ffb03f', core: '#ffe2a8' });
+        G.rings.push({ slash: true, x: p.x, y: p.y - 8, aim: p.aim + 0.06, r: reach * 0.98, a: 104 * Math.PI / 180, t: 0, dur: 0.18, color: '#ffd479', core: '#fff4d2' });
+        G.rings.push({ slash: true, x: p.x, y: p.y - 8, aim: p.aim + 0.21, r: reach * 0.78, a: 80 * Math.PI / 180, t: 0, dur: 0.13, color: '#fff0c2', core: '#ffffff' });
+        G.fxRing(p.x, p.y - 8, reach * 0.72, '#ffd479', 0.3);
+        G.fxRing(p.x, p.y - 8, reach * 1.05, '#ffe6a8', 0.22);
+        G.fxBurst(p.x + Math.cos(p.aim) * reach * 0.52, p.y - 8 + Math.sin(p.aim) * reach * 0.52, 9, '#fff0c2', 190);
+        for (var _ai = -2; _ai <= 2; _ai++) {
+          var _aa = p.aim + _ai * 0.22;
+          G.fxBurst(p.x + Math.cos(_aa) * reach * 0.42, p.y - 8 + Math.sin(_aa) * reach * 0.42, 2, '#ffe1a0', 120);
+        }
+        G.fxSigil(p.x, p.y - 2, reach * 0.5, '#ffd479', 0.24);
       }
       if (hitAny && heavy && st.heavyHeal) G.heal(G.player.hpMax * st.heavyHeal);
       if (heavy) {
@@ -1518,7 +1595,7 @@
           G.enemiesInRadius(f.x, f.y, f.r).forEach(function (e) {
             G.skillDamage(e, f.power, { resTick: true });
             if (f.slow) G.status(e, 'slow', 2, f.slow);
-            if (f.frostStack) e.frostStacks = Math.min(10, (e.frostStacks || 0) + 1);
+            if (f.frostStack) { e.frostStacks = Math.min(10, (e.frostStacks || 0) + 1); e.frostT = f.frostHold || 6; }
           });
           if (f.vis === 'blizzard') G.fxBurst(f.x + rnd(-f.r * 0.6, f.r * 0.6), f.y + rnd(-f.r * 0.6, f.r * 0.6), 4, '#dff1ff', 60);
         }
@@ -1580,7 +1657,8 @@
         if (f.t >= f.dur) {
           var rv = G.spawnMonster(f.mon || 'corpse', false);
           rv.x = f.x; rv.y = f.y;
-          rv.hp = rv.max = Math.max(1, (f.max || rv.max) * (f.frac || 0.3));
+          rv.revived = true;   // 复活体只能再死一次，不再触发复活
+          rv.hp = rv.max = Math.max(1, (f.max || rv.max) * (f.frac || 0.5));
           G.fxRing(f.x, f.y, 24, '#7ce0a0');
           G.text(f.x, f.y - 30, '复活！', '#7ce0a0', 14);
           G.effects.splice(i, 1);
@@ -1660,6 +1738,11 @@
       e.atkT = e.windup; e.atkDur = e.mon.windup || 0.6;
       if (e.flash > 0) e.flash -= dt;
       if (e.marked) { e.markT -= dt; if (e.markT <= 0) e.marked = false; }
+      // 冰霜层数：离开暴风雪后保留 6s（Lv5 10s），随后每秒散 2 层
+      if (e.frostStacks > 0) {
+        e.frostT = (e.frostT || 0) - dt;
+        if (e.frostT <= 0) { e.frostStacks = Math.max(0, e.frostStacks - 2); e.frostT = 1; }
+      }
       // DoT（灼烧/中毒/流血）统一按 0.5s 汇总结算：伤害累加，到期一次性扣血 + 一次飘字 + 一次闪白
       var _dotDmg = 0, _dotKind = 0;
       if (e.burnT > 0) { e.burnT -= dt; _dotDmg += e.burnDps * dt; _dotKind |= 1; }
@@ -1680,6 +1763,18 @@
         }
       }
       if (e.frozenT > 0) { e.frozenT -= dt; if (e.frozenT <= 0) e.frozenT = 0; return; }
+      if (e.freezeT > 0) {
+        e.freezeT -= dt;
+        if (e.freezeT <= 0) {
+          e.freezeT = 0;
+          if (G.run.flags.freezeamp) {
+            G.skillDamage(e, 1.0 + 0.5 * (G.run.flags.freezeamp || 0), { silent: true });
+            G.fxNova(e.x, e.y, 70, '#bfe6ff');
+            G.text(e.x, e.y - e.r - 36, '解冻破碎', '#9fd8ff', 13);
+          }
+        }
+        return;
+      }
       if (e.stun > 0) { e.stun -= dt; return; }
       if (e.defCutT > 0) e.defCutT -= dt;
       if (e.slowT > 0) e.slowT -= dt;
@@ -2035,8 +2130,8 @@
         var pool = G.monsterPool();
         var w = G.curWave;
         var type = (w.theme && w.theme.kinds && w.theme.kinds.length)
-          ? w.theme.kinds[Math.floor(G.run.rng() * w.theme.kinds.length)]
-          : pool[Math.floor(G.run.rng() * pool.length)];
+          ? w.theme.kinds[Math.floor(G.stageRng() * w.theme.kinds.length)]
+          : pool[Math.floor(G.stageRng() * pool.length)];
         G.spawnMonster(type, G.curWave.elite && G.curWave.spawned === 1);
         D.UI.renderHud();
       }
@@ -2080,7 +2175,7 @@
       run.gold += 220;
       var bTier = Math.min(3, run.layer);
       var bPool = D.itemsOf(run.cls).filter(function (it) { return it.tier <= bTier; });
-      if (bPool.length) { var bPick = bPool[Math.floor(run.rng() * bPool.length)]; D.equip(run, bPick); G.toast('守层者掉落：' + bPick.name); }
+      if (bPool.length) { var bPick = bPool[Math.floor(G.stageRng() * bPool.length)]; D.equip(run, bPick); G.toast('守层者掉落：' + bPick.name); }
       run.hp = Math.min(run.stats.hpMax, G.player.hp + run.stats.hpMax * 0.3);
       D.saveRun(run);
       if (run.layer >= 7) {
@@ -2250,8 +2345,26 @@
     meta.deathBy = meta.deathBy || {};
     if (G.deathInfo && G.deathInfo.killer) meta.deathBy[G.deathInfo.killer] = (meta.deathBy[G.deathInfo.killer] || 0) + 1;
     D.saveMeta(meta);
-    D.deleteSave(run.id);
+    run.dead = { layer: run.layer, stage: run.stage, retries: (run.retries || 0) };
+    run.retries = (run.retries || 0) + 1;
+    D.saveRun(run);
     D.UI.showDead();
+  };
+
+  G.retryStage = function () {
+    var run = G.run, cp = run.checkpoint;
+    if (!cp) return false;
+    var snap = Object.assign({}, cp, { seed: run.seed, cls: run.cls, schemaVersion: D.SCHEMA || 4 });
+    var next = D.loadSave({ id: run.id, data: snap });
+    next.dead = run.dead; next.retries = run.retries;
+    next.checkpoint = cp;
+    G.run = next;
+    G.player = makePlayer(G.run);
+    G.enterStage(cp.stage, true);
+    G.state = 'play';
+    D.UI.show('play');
+    D.UI.renderHud();
+    return true;
   };
 
   G.abandon = function () {
@@ -2307,7 +2420,7 @@
     if (!G.run.unlocked[id]) G.toast('『' + sk.name + '』尚未激活 · 按 K 分配技能点');
     else if ((G.cds[id] || 0) > 0) G.toast(sk.name + ' 冷却中 ' + Math.ceil(G.cds[id]) + 's');
     else if (sk.hpCost) G.toast('生命不足，无法施放');
-    else if (sk.cost > G.player.res) G.toast('资源不足（' + Math.ceil(G.player.res) + ' / ' + sk.cost + '）');
+    else if (D.skillCost(G, sk) > G.player.res) G.toast('资源不足（' + Math.ceil(G.player.res) + ' / ' + Math.ceil(D.skillCost(G, sk)) + '）');
     else G.toast('现在无法施放');
   };
 
@@ -2320,7 +2433,7 @@
     var p = G.player;
     // 吟唱中再按同一个键：主动取消，退还 50% 资源
     if (p.channel && p.channel.id === id) {
-      var refund = (sk.cost || 0) * 0.5;
+      var refund = (D.skillCost(G, sk) || 0) * 0.5;
       p.channel = null;
       p.res = Math.min(G.stats().resMax, p.res + refund);
       G.cds[id] = 2;
@@ -2400,7 +2513,7 @@
     if (G.player && G.player.channel) {
       var ch = G.player.channel;
       G.player.channel = null;
-      if (ch.s && ch.s.cost) G.player.res = Math.min(G.stats().resMax, G.player.res + ch.s.cost * 0.5);
+      if (ch.s && ch.s.cost) G.player.res = Math.min(G.stats().resMax, G.player.res + D.skillCost(G, ch.s) * 0.5);
       if (G.cds && ch.id) G.cds[ch.id] = 2;
       G.toast('吟唱取消');
       return true;

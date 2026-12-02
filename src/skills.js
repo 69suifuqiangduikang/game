@@ -40,6 +40,15 @@
     }
   };
 
+  /* 技能实际耗资：基础耗资 × 元素共鸣等 buff 的 costMul × 超载惩罚 */
+  D.skillCost = function (G, s) {
+    if (typeof s === 'string') s = D.SKILL_MAP[s];
+    if (!s || s.hpCost) return 0;
+    var st = G.stats ? G.stats() : (G.run.stats || {});
+    var mul = (st.costMul != null ? st.costMul : 1) * (G.run.flags.overload ? 1.2 : 1);
+    return Math.max(0, (s.cost || 0) * mul);
+  };
+
   function cost(G, s) {
     var p = G.player;
     if (G.cheatNores) return null;
@@ -49,7 +58,7 @@
       p.hp -= c;
       return null;
     }
-    var _cost = s.cost * (G.run.flags.overload ? 1.2 : 1);
+    var _cost = D.skillCost(G, s);
     if (_cost > 0 && !(G.run.flags.freecast15 && Math.random() < 0.15)) {
       if (p.res < _cost) return '资源不足';
       p.res -= _cost;
@@ -64,7 +73,7 @@
     if (!G.run.unlocked[id]) return false;
     if ((G.cds[id] || 0) > 0 && !G.cheatNocd) return false;
     if (s.hpCost) { if (G.player.hp * s.hpCost >= G.player.hp - 1) return false; }
-    else if (!G.cheatNores && G.player.res < s.cost * (G.run.flags.overload ? 1.2 : 1) && !G.run.flags.freecast15) return false;
+    else if (!G.cheatNores && G.player.res < D.skillCost(G, s) && !G.run.flags.freecast15) return false;
     return true;
   };
 
@@ -85,7 +94,9 @@
     if (!echoScale) {
       var err = cost(G, s);
       if (err) { G.toast(err); return false; }
-      G.cds[id] = G.cheatNocd ? 0 : s.cd * (1 - (G.run.stats.cdrPct || 0));
+      if (s.gainRes) G.gainRes(s.gainRes);
+      var _cdr = Math.min(0.85, (G.stats().cdrPct || 0));
+      G.cds[id] = G.cheatNocd ? 0 : s.cd * (1 - _cdr);
     }
     ctx = ctx || {};
     var lv = G.run.skillLv[id] || 1;
@@ -299,7 +310,7 @@
         var hit = [first], cur = first;
         var jump = function (e, k) {
           var pw = s.power * Math.pow(1 - (s.decay || 0), k);
-          if (s.vsSlow && (e.slowT > 0 || e.stun > 0)) pw *= (1 + s.vsSlow);
+          if (s.vsSlow && (e.slowT > 0 || e.stun > 0 || e.freezeT > 0)) pw *= (1 + s.vsSlow);
           G.skillDamage(e, pw * scale);
           G.fxBurst(e.x, e.y, 5, '#a6e3ff', 110);
         };
@@ -367,7 +378,7 @@
         G.effects.push({
           type: 'zone', vis: s.vis || null, x: zx, y: zy, r: s.radius, power: s.power * scale,
           dur: s.dur, tick: s.tick, t: 0, follow: !!s.self && !s.atCursor && s.type === 'zone' && s.vis === 'blades',
-          slow: s.slow || 0, frostStack: s.frostStack || 0, burst: (s.burst || 0) * scale,
+          slow: s.slow || 0, frostStack: s.frostStack || 0, frostHold: s.frostStack ? 6 + (lv - 1) : 0, burst: (s.burst || 0) * scale,
           pull: s.pull || 0, spdPct: s.spdPct || 0, owner: 'player'
         });
         G.fxSigil(zx, zy, s.radius, s.slow ? '#7fd0ff' : '#b98cff', s.dur);

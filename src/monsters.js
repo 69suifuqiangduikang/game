@@ -321,7 +321,7 @@
     }
     if (has(e, 'revive') && !e.revived) {
       e.revived = true;
-      G.effects.push({ type: 'revive', x: e.x, y: e.y, r: 40, dur: 3, t: 0, mon: e.mon.id, frac: 0.3 });
+      G.effects.push({ type: 'revive', x: e.x, y: e.y, r: 40, dur: 3, t: 0, mon: e.mon.id, frac: 0.5 });
       G.text(e.x, e.y - 26, '尸身蠕动…', '#7ce0a0', 12);
     }
   };

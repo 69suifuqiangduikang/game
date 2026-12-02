@@ -277,7 +277,7 @@ const scenario = String.raw`
   clearFlags(); G.run.flags.killstack = 0.04; const eKs = dummy(G.player.x + 60, G.player.y); eKs.hp = 1; G.hitEnemy(eKs, 999, { basic: true }); const stackN = G.player.stacks;
   clearFlags(); G.run.flags.burnspread = 160; const eBurn = dummy(G.player.x + 60, G.player.y);
   const eNear = dummy(G.player.x + 100, G.player.y); eBurn.burnT = 2; eBurn.burnDps = 30; eBurn.hp = 1; G.hitEnemy(eBurn, 999, { basic: true }); const spreadOk = eNear.burnT > 0;
-  clearFlags(); G.player.res = 22; const castNo = D.canCast(G, 'w_whirl'); G.run.flags.overload = 0.4; const castYes = D.canCast(G, 'w_whirl'); G.run.flags.overload = 0;
+  clearFlags(); G.run.unlocked.m_fireball = true; G.player.res = 30; const castNo = D.canCast(G, 'm_fireball'); G.run.flags.overload = 0.4; const castYes = D.canCast(G, 'm_fireball'); G.run.flags.overload = 0;
   const rf = D.newRun('warrior', 781); rf.books = [{ id: 'b_fury', lvl: 1 }]; D.recalc(rf);
   const furySpd = rf.stats.atkSpdPct, furyTaken = rf.stats.dmgTakenPct;
   R.t12 = { dExec: Math.round(dExec), dFull: Math.round(dFull), dGiant: Math.round(dGiant), dFar: Math.round(dFar), dFrost: Math.round(dFrost),
@@ -425,7 +425,7 @@ const scenario = String.raw`
   d.start('ranger', 1202); d.tick(200);
   p19 = d.player(); e19 = d.enemies().find(e => !e.dead) || G.spawnMonster('slime', false);
   if (G.enemies.indexOf(e19) < 0) G.enemies.push(e19);
-  G.run.equipment = ['r_bow4']; D.recalc(G.run);
+  G.run.equipment = ['r_bow_blood']; D.recalc(G.run);
   p19.hp = 200;
   const bowGain = (function () {
     e19.hp = e19.max = 9000; e19.shield = 0; e19.affix = []; e19.x = p19.x + 70; e19.y = p19.y;
@@ -1237,6 +1237,20 @@ const scenario = String.raw`
     d.start('warrior', 4242); d.tick(130); G.player.res = 999; d.skill('w_avatar');
     out.df0 = Math.round(G.stats().def); DSC.castSkill(G, 'w_avatar'); out.df1 = Math.round(G.stats().def);
     out.imm = G.isSlowImmune();
+    out.dmgPct = +((G.stats().dmgPct || 0).toFixed(2));
+    out.dr = +((G.stats().dr || 0).toFixed(2));
+    var hpA = G.player.hp;
+    G.player.invuln = 0; G.damagePlayer(100, null, '测试');
+    out.taken = Math.round(hpA - G.player.hp);
+    // 元素共鸣：技能伤害 +100%，冷却与耗资减半
+    d.start('mage', 4242); d.tick(130); G.player.res = 999; d.skill('m_resonance');
+    out.cost0 = +D.skillCost(G, 'm_ice').toFixed(1);
+    out.cdBase = D.SKILL_MAP.m_ice.cd;
+    DSC.castSkill(G, 'm_resonance');
+    out.skillDmg = +((G.stats().skillDmgPct || 0).toFixed(2));
+    out.cost1 = +D.skillCost(G, 'm_ice').toFixed(1);
+    DSC.castSkill(G, 'm_ice');
+    out.cd1 = +(G.cds.m_ice || 0).toFixed(2);
     R.t61 = out;
   })();
 
@@ -1263,6 +1277,221 @@ const scenario = String.raw`
     var sp1 = G.run.skillPoints;
     var e2 = DSC.unlockSkill(G.run, 'm_surge');
     R.t63.mageUnlock = { e1: e1, sp1: sp1, e2: e2, sp2: G.run.skillPoints, lv: G.run.skillLv.m_missiles || 0 };
+  })();
+
+  /* T66 腐尸只复活一次 / 溢出护盾叠加且独立计时 5s */
+  R.t68 = {};
+  await (async function () {
+    d.start('warrior', 9066); d.tick(20);
+    G.enemies = []; G.curWave = null; G.waveQueue = []; G.waveIdx = -1;
+    G.run.layer = 5;
+    var _dummy1 = G.spawnMonster('slime', false);
+    _dummy1.x = G.player.x + 600; _dummy1.y = G.player.y; _dummy1.hp = _dummy1.max = 1e9; _dummy1.stun = 9999;
+    G.player.invuln = 9999;
+    var corpse = G.spawnMonster('corpse', false);
+    if (corpse.mv.indexOf('revive') < 0) corpse.mv.push('revive');
+    corpse.hp = corpse.max = 1e9;
+    corpse.x = G.player.x + 40; corpse.y = G.player.y;
+    G.killEnemy(corpse);
+    var revFx1 = (G.effects || []).filter(function (f) { return f.type === 'revive'; }).length;
+    d.tick(200);
+    var revived = G.enemies.filter(function (e) { return e.revived && !e.dead; });
+    var revCount = revived.length;
+    var _ref = G.spawnMonster('corpse', false);
+    var revHpRatio = revived.length ? revived[0].hp / _ref.max : 0;
+    G.enemies.splice(G.enemies.indexOf(_ref), 1);
+    if (revived.length) { G.killEnemy(revived[0]); }
+    var revFx2 = (G.effects || []).filter(function (f) { return f.type === 'revive'; }).length;
+
+    // 护盾：叠加 + 独立计时
+    d.start('mage', 9067); d.tick(20);
+    G.enemies = []; G.curWave = null; G.waveQueue = []; G.waveIdx = -1;
+    var _dummy2 = G.spawnMonster('slime', false);
+    _dummy2.x = G.player.x + 600; _dummy2.y = G.player.y; _dummy2.hp = _dummy2.max = 1e9; _dummy2.stun = 9999;
+    G.player.invuln = 9999;
+    G.run.flags.overflow = 0.28;
+    var p = G.player;
+    var ap0 = G.stats().ap;
+    p.res = G.stats().resMax;
+    p.hpMax = 1000; p.hp = 1000;
+    G.gainRes(60);
+    var sh1 = p.shield;
+    d.tick(240);      // 4s
+    var sh4 = p.shield;
+    d.tick(75);       // 5.25s
+    var sh5 = p.shield;
+    // 独立计时：先加 10（5s），1s 后加 10，再等 4.2s → 第一层过期、第二层仍在
+    p.shields = []; G.syncShield();
+    G.addShield(10, 5);
+    d.tick(60);
+    G.addShield(10, 5);
+    d.tick(252);      // 累计 ~5.2s
+    var shIndependent = p.shield;
+    R.t69 = { triple: D.SKILL_MAP.r_triple.power, pierce: D.SKILL_MAP.r_pierce.power };
+    R.t68 = { revFx1: revFx1, revCount: revCount, revFx2: revFx2, sh1: Math.round(sh1), ap0: ap0, revHpRatio: revHpRatio, sh4: Math.round(sh4), sh5: Math.round(sh5), shIndependent: Math.round(shIndependent) };
+  })();
+
+  /* T70-T76 平衡重构：确定性重试 / 资源 / 装备 / 天赋 */
+  R.t70 = {}; R.t71 = {}; R.t72 = {}; R.t73 = {}; R.t74 = {}; R.t75 = {}; R.t76 = {};
+  await (async function () {
+    // T70 关卡种子
+    var sa = D.stageSeed(777, 3, 2, 'battle'), sb = D.stageSeed(777, 3, 2, 'battle');
+    var ra = D.mulberry32(sa), rb = D.mulberry32(sb), rOther = D.mulberry32(D.stageSeed(777, 3, 3, 'battle'));
+    var seqA = [], seqB = [], seqC = [];
+    for (var i = 0; i < 20; i++) { seqA.push(ra()); seqB.push(rb()); seqC.push(rOther()); }
+    R.t70 = { sameSeed: sa === sb, sameSeq: seqA.join(',') === seqB.join(','), diffStage: seqA.join(',') !== seqC.join(',') };
+
+    // T71 检查点回滚
+    d.start('warrior', 7071); d.tick(30);
+    var cp0 = JSON.parse(JSON.stringify(G.run.checkpoint));
+    var g0 = G.run.gold, l0 = G.run.level, hp0 = G.run.hp, st0 = G.run.stage;
+    var eq0 = JSON.stringify(G.run.equipment);
+    G.run.gold = 999999; G.run.level = 2; G.run.hp = 1; G.player.hp = 1;
+    var okRetry = G.retryStage();
+    R.t71 = { ok: okRetry, gold: G.run.gold === g0, level: G.run.level === l0, hp: Math.abs(G.run.hp - hp0) <= 1, stage: G.run.stage === st0, equip: JSON.stringify(G.run.equipment) === eq0, cpKept: !!G.run.checkpoint };
+
+    // T72 怪物配置一致
+    d.start('warrior', 12345); d.tick(70);
+    var sig = function () { return G.enemies.filter(function (e) { return !e.dead; }).map(function (e) { return [e.kind, e.elite ? 1 : 0, (e.affix || []).join('+'), e.eliteAct || '', Math.round(e.x), Math.round(e.y)]; }); };
+    var A = sig();
+    G.retryStage(); d.tick(70);
+    var B = sig();
+    var key = function (arr) { return arr.map(function (a) { return a.slice(0, 4).join('|'); }).sort().join(','); };
+    var posOk = A.length === B.length && A.every(function (a, i) { return Math.abs(a[4] - B[i][4]) <= 12 && Math.abs(a[5] - B[i][5]) <= 12; });
+    R.t72 = { a: A.length, b: B.length, sameCfg: key(A) === key(B), posOk: posOk };
+
+    // T73 旧档兼容（schema 3）
+    var legacy = { schema: 3, id: 'legacyV3', ts: 1, cls: 'warrior', layer: 1, stage: 0, level: 1, kills: 0, elapsed: 0, books: 0, data: { schemaVersion: 3, cls: 'warrior', seed: 5, layer: 1, stage: 0, gold: 50, level: 1, exp: 0, kills: 0, hp: 100, talents: {}, tree: {}, books: [], equipment: [], potions: {}, unlocked: {}, loadout: {}, skillLv: {}, skillPoints: 0 } };
+    var lr = null, err73 = null;
+    try { lr = D.loadSave(legacy); } catch (e) { err73 = String(e); }
+    R.t73 = { noThrow: !err73, cp: lr ? lr.checkpoint : 'x', retries: lr ? lr.retries : -1, layer: lr ? lr.layer : 0 };
+
+    // T74 资源
+    var smallW = D.SKILLS.filter(function (x) { return x.cls === 'warrior' && x.slot === 'small'; });
+    var smallR = D.SKILLS.filter(function (x) { return x.cls === 'ranger' && x.slot === 'small'; });
+    var ultR = D.SKILLS.filter(function (x) { return x.cls === 'ranger' && x.slot === 'ult'; });
+    var ultM = D.SKILLS.filter(function (x) { return x.cls === 'mage' && x.slot === 'ult'; });
+    var oldR = { r_triple: 15, r_pierce: 18, r_trap: 20, r_backjump: 12, r_poison: 14, r_rain: 25, r_hawk: 20, r_blast: 22, r_mark: 15, r_sprint: 10, r_spread: 18, r_shadow: 20 };
+    R.t74 = {
+      wZero: smallW.length === 12 && smallW.every(function (x) { return x.cost === 0 && x.gainRes === 5; }),
+      rHalf: smallR.length === 12 && smallR.every(function (x) { return x.cost === Math.ceil(oldR[x.id] / 2); }),
+      rUlt: ultR.length === 4 && ultR.every(function (x) { return x.cost === 65; }),
+      mUlt: ultM.length === 4 && ultM.every(function (x) { return x.cost === 80; }),
+      wMax: D.CLASSES.warrior.resMax === 150
+    };
+
+    // T75 装备
+    var ids = D.ITEMS.map(function (x) { return x.id; });
+    var dup = ids.filter(function (x, i) { return ids.indexOf(x) !== i; });
+    R.t75 = {
+      n: ids.length, dup: dup.length,
+      resStats: D.ITEMS.filter(function (x) { return x.stats.resMax || x.stats.resRegenPct; }).length,
+      blood: !!D.ITEM_MAP.r_bow_blood, xiao: D.ITEM_MAP.w_sword4.stats.atk === 185,
+      iron: D.ITEM_MAP.w_sword1.stats.atk === 14
+    };
+
+    // T76 天赋
+    function nodeOf(cls, id) { var out = null; (D.TALENT_TREE[cls].branches || []).forEach(function (b) { (b.nodes || []).forEach(function (n) { if (n.id === id) out = n; }); if (b.big && b.big.id === id) out = b.big; }); (D.TALENT_TREE[cls].cross || []).forEach(function (n) { if (n.id === id) out = n; }); return out; }
+    var n1 = nodeOf('warrior', 'w_a1'), n2 = nodeOf('ranger', 'r_a2'), n3 = nodeOf('mage', 'm_a1'), n4 = nodeOf('ranger', 'r_big_b');
+    R.t76 = {
+      wA1: n1 && n1.stats.atkPct[n1.stats.atkPct.length - 1] === 0.18,
+      rA2: n2 && n2.stats.critDmgAdd[3] === 0.48,
+      mA1: n3 && n3.stats.apPct[4] === 0.225,
+      focus: n4 && Array.isArray(n4.stats.focusCap) && Array.isArray(n4.stats.focusDmg)
+    };
+  })();
+
+  /* T77 冰锥随等级增数量 */
+  R.t77 = {};
+  await (async function () {
+    var sk = D.SKILL_MAP.m_ice, arr = [];
+    for (var lv = 1; lv <= 5; lv++) {
+      var a = D.skillAt(sk, lv);
+      arr.push({ lv: lv, spikes: a.spikes, radius: a.radius });
+    }
+    R.t77.levels = arr;
+    R.t77.countsOk = arr.every(function (x, i) { return x.spikes === 5 + i; });
+    R.t77.densityOk = arr.every(function (x) {
+      var d0 = 5 / (120 * 120), d = x.spikes / (x.radius * x.radius);
+      return d >= d0 * 0.99;
+    });
+    d.start('mage', 7777); d.tick(30);
+    G.run.unlocked.m_ice = true; G.run.skillLv.m_ice = 5; G.run.loadout.q = 'm_ice'; D.recalc(G.run);
+    G.player.res = 999; G.mouseWorld = { x: G.player.x + 160, y: G.player.y };
+    G.castSlot('q'); d.tick(10);
+    G.mouseWorld = { x: G.player.x + 160, y: G.player.y };
+    G.releaseSlot('q'); d.tick(3);
+    var ice = (G.effects || []).filter(function (f) { return f.type === 'icefall'; })[0];
+    R.t77.cast = ice ? ice.spikes.length : 0;
+  })();
+
+  /* T78 冰冻：触发、定身、解冻恢复、元素凝固延长与解冻爆发 */
+  R.t78 = {};
+  await (async function () {
+    d.start('mage', 5150); d.tick(20);
+    G.run.unlocked.m_frostnova = true; G.run.skillLv.m_frostnova = 1; G.run.loadout.q = 'm_frostnova'; D.recalc(G.run);
+    G.player.res = 120;
+    var px = G.player.x, py = G.player.y;
+    for (var i = 0; i < 3; i++) { G.spawnMonster('skeleton', false); }
+    var es = G.enemies.slice(-3);
+    es.forEach(function (e, i) { e.x = px + 80 + (i - 1) * 36; e.y = py + 40; e.hp = e.max = 1e9; e.stun = 0; });
+    G.mouse = { x: DSC.W / 2, y: DSC.H / 2 };
+    G.castSlot('q'); d.tick(2);
+    var f0 = es.map(function (e) { return +(e.freezeT || 0).toFixed(2); });
+    var stun0 = es.map(function (e) { return +(e.stun || 0).toFixed(2); });
+    var p0 = es.map(function (e) { return Math.round(e.x) + ',' + Math.round(e.y); });
+    d.tick(30);
+    var p1 = es.map(function (e) { return Math.round(e.x) + ',' + Math.round(e.y); });
+    d.tick(60);
+    var p2 = es.map(function (e) { return Math.round(e.x) + ',' + Math.round(e.y); });
+    var f2 = es.map(function (e) { return +(e.freezeT || 0).toFixed(2); });
+
+    // 元素凝固：4 级书
+    G.run.books = [{ id: 'b_freezeamp', lvl: 4 }]; D.recalc(G.run);
+    G.player.res = 120;
+    var e2 = es[0]; e2.freezeT = 0; e2.stun = 0; e2.x = px + 70; e2.y = py + 40; e2.hp = 1e9;
+    G.cds.m_frostnova = 0; G.castSlot('q'); d.tick(2);
+    var fBook = +(e2.freezeT || 0).toFixed(2);
+    var hpBefore = e2.hp;
+    e2.freezeT = 0.02; G.state = 'play'; d.tick(2);
+    var hpAfter = e2.hp;
+    R.t78 = {
+      freeze0: f0, stun0: stun0, still: p0.join('|') === p1.join('|'),
+      moved: p2.join('|') !== p1.join('|'), thawed: f2.every(function (x) { return x === 0; }),
+      fBook: fBook, burst: hpBefore - hpAfter
+    };
+  })();
+
+  /* T79 暴风雪冰霜层数：保留 6–10s，每秒散 2 层 */
+  R.t79 = {};
+  await (async function () {
+    d.start('mage', 6161); d.tick(20);
+    for (var i = 0; i < 3; i++) { G.spawnMonster('skeleton', false); }
+    var e = G.enemies[G.enemies.length - 1];
+    e.hp = e.max = 1e9; e.x = G.player.x + 110; e.y = G.player.y; e.stun = 0;
+    G.run.unlocked.m_blizzard = true; G.run.skillLv.m_blizzard = 1; G.run.loadout.r = 'm_blizzard'; D.recalc(G.run);
+    G.player.res = 120; G.mouse = { x: DSC.W / 2, y: DSC.H / 2 };
+    G.castSlot('r'); d.tick(8);
+    G.mouse = { x: DSC.W / 2, y: DSC.H / 2 };
+    G.releaseSlot('r'); d.tick(72);
+    var holdLv1 = +(e.frostT || 0).toFixed(2), s1 = e.frostStacks || 0;
+
+    G.effects = (G.effects || []).filter(function (f) { return f.type !== 'zone'; });
+    e.frostStacks = 0; e.frostT = 0; G.cds.m_blizzard = 0;
+    G.run.skillLv.m_blizzard = 5; G.player.res = 120;
+    G.mouse = { x: DSC.W / 2, y: DSC.H / 2 };
+    G.castSlot('r'); d.tick(8);
+    G.mouse = { x: DSC.W / 2, y: DSC.H / 2 };
+    G.releaseSlot('r'); d.tick(72);
+    var holdLv5 = +(e.frostT || 0).toFixed(2);
+
+    G.effects = (G.effects || []).filter(function (f) { return f.type !== 'zone'; });
+    G.player.invuln = 9999;
+    e.frostStacks = 5; e.frostT = 1;
+    d.tick(62); var a = e.frostStacks;
+    d.tick(61); var b = e.frostStacks;
+    d.tick(70); var c = e.frostStacks;
+    R.t79 = { lv1: s1, holdLv1: holdLv1, holdLv5: holdLv5, a: a, b: b, end: c };
   })();
 
   /* T65 体力：重击/闪避消耗、0.2s 跳恢复、天赋加上限 */
@@ -1379,7 +1608,7 @@ ck('T39 自爆虫爆炸只伤玩家、不伤友军', R.t39 && R.t39.dmg === 0 &&
 ck('T40 盾卫转身有延迟（0.5s 左右才跟到位）', R.t40 && R.t40.lag < 0.35 && R.t40.settled < 0.2, R.t40);
 ck('T42 多重射击书是概率额外箭（约 60%，不是常驻 2 箭）', R.t42 && R.t42.book > 0.5 && R.t42.book < 0.7, R.t42);
 ck('T42 多重箭天赋是概率额外箭（约 40%）', R.t42 && R.t42.talent > 0.3 && R.t42.talent < 0.5, R.t42);
-ck('T43 猎杀时刻让箭矢伤害 +50%', R.t43 && R.t43.buff > 1.42 && R.t43.buff < 1.58, R.t43);
+ck('T43 猎杀时刻让箭矢伤害 +100%', R.t43 && R.t43.buff > 1.9 && R.t43.buff < 2.12, R.t43);
 ck('T43 箭矢精通（普攻加成）作用于箭矢', R.t43 && R.t43.bonus > 1.2 && R.t43.bonus < 1.4, R.t43);
 ck('T43 灼烧火星文字不过密（1s 内 ≤4 个）', R.t43 && R.t43.burnTexts <= 4, R.t43);
 ck('T44 战士重击 ≥1.5 倍普攻', R.t44 && R.t44.warrior[1] >= R.t44.warrior[0] * 1.45, R.t44 && R.t44.warrior);
@@ -1396,12 +1625,13 @@ ck('T50 升级只发 1 天赋点、清一间给 1 技能点', R.t50 && R.t50.tpU
 ck('T51 角色强化页：点节点扣 1 TP、大天赋前置锁定', R.t51 && R.t51.shown && R.t51.lv === 1 && R.t51.tp === 6 && R.t51.bigLocked && R.t51.bigLv === 0, R.t51);
 ck('T52 战术手册：L2 价 300、每层 1 次、+1 技能点', R.t52 && R.t52.stock && R.t52.e1 === null && R.t52.sp1 === 1 && R.t52.paid === 300 && R.t52.e2 === '本层购买次数已用完' && R.t52.sp2 === 1, R.t52);
 ck('T58 精英右上角小窗：显示 2 词缀 + 1 动作，精英死后隐藏', R.t58 && R.t58.shown && R.t58.rows === 3 && /狂暴/.test(R.t58.txt) && /霜寒/.test(R.t58.txt) && /狂暴冲锋/.test(R.t58.txt) && R.t58.hidden, R.t58);
-ck('T59 开发者作弊：无 CD / 无消耗可施放，再点关闭', R.t59 && R.t59.can && R.t59.cast && R.t59.cd === 0 && R.t59.res === 0 && R.t59.off, R.t59);
+ck('T59 开发者作弊：无 CD / 无消耗可施放，再点关闭', R.t59 && R.t59.can && R.t59.cast && R.t59.cd === 0 && R.t59.res === 5 && R.t59.off, R.t59);
 ck('T60 商店装备涨价（铁剑 80 / 赤霄 1680，1.4 倍）', R.t60 && R.t60.sword1 === 80 && R.t60.t4 === 1680, R.t60);
 ck('T61 鹰眼暴击：面板显示 +40% 暴击', R.t61 && R.t61.crit1 - R.t61.crit0 >= 0.25 && R.t61.panel === Math.round(R.t61.crit1 * 100), R.t61);
 ck('T61 破甲斩：目标防御 30 → 20、减伤系数 ×0.73 → ×0.80（百分比减伤模型）', R.t61 && R.t61.def1 < R.t61.def0 * 0.8 && R.t61.m1 > R.t61.m0 * 1.05 && R.t61.m1 < R.t61.m0 * 1.2, R.t61);
 ck('T61 战吼：攻击 +40%', R.t61 && R.t61.atk1 >= R.t61.atk0 * 1.2, R.t61);
-ck('T61 天神下凡：防御 +35% 且免疫减速', R.t61 && R.t61.df1 > R.t61.df0 && R.t61.imm, R.t61);
+ck('T61 天神下凡：防御 +70%、伤害 +90%、免伤 50%、免疫减速', R.t61 && R.t61.df1 >= R.t61.df0 * 1.6 && R.t61.dmgPct >= 0.88 && Math.abs(R.t61.dr - 0.5) < 0.01 && R.t61.taken > 35 && R.t61.taken < 65 && R.t61.imm, R.t61);
+ck('T61 元素共鸣：技能伤害 +100%、耗资减半、冷却减半', R.t61 && R.t61.skillDmg >= 0.98 && Math.abs(R.t61.cost1 - R.t61.cost0 * 0.5) < 0.2 && R.t61.cd1 > R.t61.cdBase * 0.2 && R.t61.cd1 < R.t61.cdBase * 0.62, R.t61);
 ck('T62 背水一战：结束回 25% 最大生命且 buff 消失', R.t62 && R.t62.t0 === 1 && Math.abs(R.t62.healed - R.t62.want) <= 2 && R.t62.left === 0, R.t62);
 ck('T63 三职业蓄力 0.55/0.45/0.75 且蓄力时各有减速', R.t63 && Math.abs(R.t63.warrior.max - 0.55) < 0.02 && Math.abs(R.t63.ranger.max - 0.45) < 0.02 && Math.abs(R.t63.mage.max - 0.75) < 0.02 && R.t63.warrior.slow > 0.4 && R.t63.ranger.slow > 0.2 && R.t63.mage.slow > 0.5, R.t63);
 ck('T57 金币随层成长：普通 6→18、精英 60→168、Boss 220→700', R.t57 && R.t57.n1 === 6 && R.t57.n7 === 18 && R.t57.el1 === 60 && R.t57.el7 === 168 && R.t57.b1 === 220 && R.t57.b7 === 700, R.t57);
@@ -1417,7 +1647,10 @@ ck('T65 体力每秒回复 10 且 0.2s 一跳', R.t65 && R.t65.regen >= 8 && R.t
 ck('T65 天赋体魄提高体力上限至 200（战士满级）', R.t65 && R.t65.maxUp === 200, R.t66);ck('T41 技能等级让半径 / 数量 / 持续成长', R.t41 && R.t41.rainR[1] > R.t41.rainR[0] && R.t41.rainCount[1] > R.t41.rainCount[0] && R.t41.stopDur[1] > R.t41.stopDur[0], R.t41);
 
 ck('T65 三职业体魄满级上限 200 / 180 / 160', R.t65 && R.t65.caps && R.t65.caps.warrior === 200 && R.t65.caps.ranger === 180 && R.t65.caps.mage === 160, R.t65 && R.t65.caps);ck('T41 燃烧 DOT 伤害随等级提升', R.t41 && R.t41.burnDps[1] > R.t41.burnDps[0] * 1.4, R.t41);
-ck('T41 伤害加成作用于技能（大招 +50% 不再只吃普攻）', R.t41 && Math.abs(R.t41.dmgPctRatio - 1.5) < 0.02, R.t41);
+
+ck('T69 三连射 400%/支、穿透箭 715% 已按需求上调', R.t69 && R.t69.triple === 4.0 && Math.abs(R.t69.pierce - 7.15) < 0.001, R.t69);
+ck('T68 腐尸复活一次、复活体 50% 血、不会再复活', R.t68 && R.t68.revFx1 === 1 && R.t68.revCount === 1 && R.t68.revFx2 === 0 && Math.abs(R.t68.revHpRatio - 0.5) < 0.02, R.t68);
+ck('T68 溢出护盾 = 法强 60%，持续 5s 且可叠加独立计时', R.t68 && R.t68.sh1 > 0 && R.t68.sh4 > 0 && R.t68.sh5 === 0 && R.t68.shIndependent >= 8 && R.t68.shIndependent <= 12 && Math.abs(R.t68.sh1 - R.t68.ap0 * 0.6) <= 2, R.t68);ck('T41 伤害加成作用于技能（大招 +50% 不再只吃普攻）', R.t41 && Math.abs(R.t41.dmgPctRatio - 1.5) < 0.02, R.t41);
 ck('T26 自爆虫贴近后 0.6s 自爆并造成高伤', R.t26 && R.t26.fuse >= 0 && R.t26.fuse < 30 && R.t26.dead > R.t26.fuse && (R.t26.dead - R.t26.fuse) >= 30 && (R.t26.dead - R.t26.fuse) <= 42 && R.t26.expl && R.t26.lost >= 40, R.t26);
 ck('T0 标题→选职业→开局', R.t0 && R.t0.selShown && R.t0.state === 'play' && R.t0.cls === 'mage', R.t0);
 ck('T1 开局：战士 30 攻、3 技能', R.t1 && R.t1.state === 'play' && R.t1.atk === 30 && R.t1.unlocked >= 3, R.t1);
@@ -1491,6 +1724,22 @@ ck('T19 物理吸血书让普攻回血', R.t19 && R.t19.leechWith > 0 && R.t19.l
 ck('T19 饮血之弓普攻吸血生效', R.t19 && R.t19.bowGain > 0, R.t19);
 ck('T19 战意沸腾 5 层增伤', R.t19 && R.t19.boil5 > R.t19.boil0 * 1.08, R.t19);
 ck('T8 存档写入', R.t8 && R.t8.saved && R.t8.gold === 321, R.t8);
+
+ck('T70 关卡种子确定：同参数同序列、不同关不同', R.t70 && R.t70.sameSeed && R.t70.sameSeq && R.t70.diffStage, R.t70);
+ck('T71 死亡重试回滚金币/等级/血量/装备，检查点保留', R.t71 && R.t71.ok && R.t71.gold && R.t71.level && R.t71.hp && R.t71.stage && R.t71.equip && R.t71.cpKept, R.t71);
+ck('T72 重试后怪物种类/词缀/专属动作/坐标一致', R.t72 && R.t72.sameCfg && R.t72.posOk && R.t72.a === R.t72.b, R.t72);
+ck('T73 旧档 schema3 可读且补 checkpoint/retries', R.t73 && R.t73.noThrow && R.t73.cp === null && R.t73.retries === 0, R.t73);
+ck('T74 战士 12 小技能 0 耗回 5 怒；射手减半；大招 65/80；怒气上限 150', R.t74 && R.t74.wZero && R.t74.rHalf && R.t74.rUlt && R.t74.mUlt && R.t74.wMax, R.t74);
+ck('T75 41 件装备无重复 id、无资源词条、追星/赤霄/铁剑为新值', R.t75 && R.t75.n === 41 && R.t75.dup === 0 && R.t75.resStats === 0 && R.t75.blood && R.t75.xiao && R.t75.iron, R.t75);
+ck('T76 输出小天赋 ×1.5、狩猎节奏改为 focusCap/focusDmg', R.t76 && R.t76.wA1 && R.t76.rA2 && R.t76.mA1 && R.t76.focus, R.t76);
+
+ck('T77 冰锥每级 +1 根（5→9），密度不因范围变大而下降，Lv5 实放 9 根', R.t77 && R.t77.countsOk && R.t77.densityOk && R.t77.cast === 9, R.t77);
+
+ck('T78 冰霜新星冻结生效：freezeT≈1.2、stun 不清空、定身 0.5s、解冻后恢复移动', R.t78 && R.t78.freeze0.every(function (x) { return x > 1.0 && x <= 1.25; }) && R.t78.still && R.t78.thawed && R.t78.moved, R.t78);
+ck('T78 元素凝固：冻结延长到 ≈3.2s，解冻时造成爆发伤害', R.t78 && R.t78.fBook > 3.0 && R.t78.fBook <= 3.3 && R.t78.burst > 10, R.t78);
+
+
+ck('T79 暴风雪冰霜保留时间 6s→Lv5 10s，离场后每秒散 2 层', R.t79 && R.t79.lv1 >= 1 && R.t79.holdLv1 >= 5.2 && R.t79.holdLv1 <= 6.1 && R.t79.holdLv5 >= 8.2 && R.t79.holdLv5 <= 10.1 && R.t79.a === 3 && R.t79.b === 1 && R.t79.end === 0, R.t79);
 
 let fail = 0;
 checks.forEach((c) => { if (!c.ok) fail++; console.log((c.ok ? 'PASS ' : 'FAIL ') + c.name + (c.ok ? '' : '  ' + JSON.stringify(c.detail))); });

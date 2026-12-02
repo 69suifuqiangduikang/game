@@ -3,7 +3,7 @@
   var D = (window.DSC = window.DSC || {});
   var SAVE_KEY = 'descent.saves.v2';
   var MAX_SAVES = 8;
-  var SCHEMA = 3;
+  var SCHEMA = 4;
 
   function rnd(run, a, b) {
     if (b === undefined) { b = a; a = 0; }
@@ -225,7 +225,7 @@
       rangePct: 0, atkSpdPct: 0, resPct: 0, resRegenAdd: 0, regenPct: 0, resRegenPct: 0,
       goldPct: 0, expPct: 0, shieldPct: 0, basicLifesteal: 0, chargeSpdPct: 0, miniblastDmg: 0, staminaMax: 0,
       chargeMaxPct: 0, heavyDmg: 0, heavyHeal: 0, critHeal: 0, highhp: 0, weakamp: 0,
-      killHeal: 0, killspeed: 0, focusstack: 0, volleyN: 0, volleyDmg: 0,
+      killHeal: 0, killspeed: 0, focusCap: 0, focusDmg: 0, volleyN: 0, volleyDmg: 0,
       dotDmgPct: 0, ccDurPct: 0, radiusPct: 0, managuard: 0, atkFromDef: 0,
       arcanesurge: 0, resonance: 0
     };
@@ -296,7 +296,7 @@
       chargeSpdPct: m.chargeSpdPct, miniblastDmg: m.miniblastDmg, staminaMax: m.staminaMax,
       chargeMaxPct: m.chargeMaxPct, heavyDmg: m.heavyDmg, heavyHeal: m.heavyHeal,
       critHeal: m.critHeal, highhp: m.highhp, weakamp: m.weakamp,
-      killHeal: m.killHeal, killspeed: m.killspeed, focusstack: m.focusstack,
+      killHeal: m.killHeal, killspeed: m.killspeed, focusCap: m.focusCap, focusDmg: m.focusDmg,
       volleyN: m.volleyN, volleyDmg: m.volleyDmg, dotDmgPct: m.dotDmgPct,
       ccDurPct: m.ccDurPct, radiusPct: m.radiusPct, managuard: m.managuard,
       arcanesurge: m.arcanesurge, resonance: m.resonance,
@@ -441,6 +441,26 @@
     return null;
   };
 
+  /* ---------------- 关卡种子 / 检查点 ---------------- */
+  D.stageSeed = function (seed, layer, stage, doorType) {
+    var t = 0;
+    for (var i = 0; i < (doorType || '').length; i++) t = (t * 31 + doorType.charCodeAt(i)) | 0;
+    return (seed ^ Math.imul(layer + 1, 7919) ^ Math.imul(stage + 1, 104729) ^ t) >>> 0;
+  };
+
+  D.snapshotRun = function (run) {
+    return JSON.parse(JSON.stringify({
+      schemaVersion: SCHEMA, cls: run.cls, seed: run.seed,
+      layer: run.layer, stage: run.stage, doorType: (D.currentStage(run) || {}).doorType || null,
+      hp: run.hp, gold: run.gold, level: run.level, exp: run.exp, kills: run.kills,
+      talents: run.talents || {}, tree: run.tree || {}, talentPoints: run.talentPoints || 0,
+      books: run.books || [], equipment: run.equipment || [], potions: run.potions || {},
+      unlocked: run.unlocked || {}, loadout: run.loadout || {}, skillLv: run.skillLv || {},
+      skillPoints: run.skillPoints || 0, curses: run.curses || null,
+      layerData: run.layerData || null, startedAt: run.startedAt
+    }));
+  };
+
   /* ---------------- 存档 ---------------- */
   D.saveRun = function (run) {
     try {
@@ -451,13 +471,15 @@
         layer: run.layer, stage: run.stage, level: run.level,
         kills: run.kills, elapsed: run.elapsed, books: run.books.length,
         data: JSON.parse(JSON.stringify({
+          schemaVersion: SCHEMA,
           cls: run.cls, seed: run.seed, layer: run.layer, stage: run.stage,
           gold: run.gold, level: run.level, exp: run.exp, kills: run.kills,
           hp: run.hp, talents: run.talents, tree: run.tree || {}, talentPoints: run.talentPoints || 0, books: run.books,
           equipment: run.equipment, potions: run.potions, unlocked: run.unlocked,
           loadout: run.loadout, skillLv: run.skillLv, skillPoints: run.skillPoints,
           curses: run.curses, layerData: run.layerData, startedAt: run.startedAt,
-          shopStock: run.shopStock, shopLayer: run.shopLayer
+          shopStock: run.shopStock, shopLayer: run.shopLayer,
+          checkpoint: run.checkpoint || null, retries: run.retries || 0, dead: run.dead || null
         }))
       };
       var i = -1;
@@ -475,7 +497,7 @@
       if (!raw) return [];
       var arr = JSON.parse(raw);
       if (!Array.isArray(arr)) return [];
-      return arr.filter(function (r) { return r && r.schema === SCHEMA; });
+      return arr.filter(function (r) { return r && r.schema >= 3; });
     } catch (e) { return []; }
   };
 
@@ -496,6 +518,7 @@
       d.talentPoints = (d.talentPoints || 0) + legacyPts;
       d.schemaVersion = 3;
     }
+    if ((d.schemaVersion || 2) < 4) { d.checkpoint = d.checkpoint || null; d.retries = d.retries || 0; d.schemaVersion = 4; }
     var run = D.newRun(d.cls, d.seed);
     run.id = rec.id;
     run.layer = d.layer; run.stage = d.stage;
@@ -512,6 +535,9 @@
     run.startedAt = d.startedAt || Date.now();
     run.shopStock = d.shopStock || null;
     run.shopLayer = d.shopLayer || run.layer;
+    run.checkpoint = d.checkpoint || null;
+    run.retries = d.retries || 0;
+    run.dead = d.dead || null;
     run.expNeed = D.expNeed(run.level);
     D.recalc(run);
     run.hp = Math.min(d.hp, run.stats.hpMax);

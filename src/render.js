@@ -525,16 +525,24 @@
     list.sort(function (a, b) { return a.y - b.y; });
     list.forEach(function (e) {
       drawEnemy(g, e, G); affixTags(g, e); drawCast(g, e);
-      if (e.frozenT > 0) {
+      if (e.frozenT > 0 || e.freezeT > 0) {
         g.save();
-        g.globalAlpha = 0.26;
+        g.globalAlpha = e.freezeT > 0 ? 0.38 : 0.26;
         g.fillStyle = '#9fd2ff';
         g.beginPath(); g.arc(e.x, e.y - 10, e.r + 9, 0, Math.PI * 2); g.fill();
         g.globalAlpha = 1;
         g.fillStyle = '#dff1ff';
         g.font = 'bold 12px system-ui, sans-serif';
         g.textAlign = 'center';
-        g.fillText('❄', e.x, e.y - e.r - 12);
+        g.fillText(e.freezeT > 0 ? '❄ 冻结' : '❄', e.x, e.y - e.r - 12);
+        if (e.freezeT > 0) {
+          g.globalAlpha = 0.85; g.strokeStyle = '#dff1ff'; g.lineWidth = 1.4;
+          for (var fi = 0; fi < 3; fi++) {
+            var fa = G.time * 0.6 + fi * 2.1, fr = e.r + 7;
+            g.beginPath(); g.moveTo(e.x + Math.cos(fa) * fr * 0.6, e.y - 8 + Math.sin(fa) * fr * 0.6);
+            g.lineTo(e.x + Math.cos(fa) * fr, e.y - 8 + Math.sin(fa) * fr); g.stroke();
+          }
+        }
         g.restore();
       }
     });
@@ -1024,16 +1032,16 @@
         g.beginPath(); g.arc(r.x, r.y, r.r * (1 - k * 0.1), r.aim - r.a / 2, r.aim + r.a / 2); g.stroke();
       } else if (r.slash) {
         // 刀光：外沿粗描边 + 内侧亮线，随时间收窄变淡
-        var sw = Math.max(0.6, (1 - k) * 6.2), sr = r.r * (0.55 + 0.45 * (1 - k * 0.35));
+        var sw = Math.max(0.5, (1 - k) * 3.9), sr = r.r * (0.62 + 0.38 * (1 - k * 0.3));
         g.globalCompositeOperation = 'lighter';
         g.lineCap = 'round';
-        g.strokeStyle = r.color; g.globalAlpha = (1 - k) * 0.55; g.lineWidth = sw * 2.4;
+        g.strokeStyle = r.color; g.globalAlpha = (1 - k) * 0.5; g.lineWidth = sw * 2.1;
         g.beginPath(); g.arc(r.x, r.y, sr, r.aim - r.a / 2, r.aim + r.a / 2); g.stroke();
-        g.globalAlpha = (1 - k) * 0.95; g.lineWidth = sw;
+        g.globalAlpha = (1 - k) * 0.9; g.lineWidth = sw;
         g.beginPath(); g.arc(r.x, r.y, sr, r.aim - r.a / 2, r.aim + r.a / 2); g.stroke();
-        g.globalAlpha = (1 - k) * 0.9; g.lineWidth = Math.max(0.8, sw * 0.35);
+        g.globalAlpha = (1 - k) * 0.55; g.lineWidth = Math.max(0.7, sw * 0.28);
         g.strokeStyle = r.core || '#ffffff';
-        g.beginPath(); g.arc(r.x, r.y, sr - sw * 0.6, r.aim - r.a / 2, r.aim + r.a / 2); g.stroke();
+        g.beginPath(); g.arc(r.x, r.y, sr - sw * 0.55, r.aim - r.a / 2, r.aim + r.a / 2); g.stroke();
       } else {
         g.lineWidth = r.wide ? 4 : 2;
         g.beginPath(); g.arc(r.x, r.y, r.r * (0.6 + k * 0.6), 0, D.TAU); g.stroke();

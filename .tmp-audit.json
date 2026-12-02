@@ -1,0 +1,2737 @@
+{
+ "skills": [
+  {
+   "id": "w_whirl",
+   "cls": "warrior",
+   "slot": "small",
+   "type": "nova",
+   "cost": 0,
+   "cd": 8,
+   "grow": 0.15,
+   "typeHandled": true,
+   "lv1Total": 2.8,
+   "lv3Total": 3.64,
+   "lv5Total": 4.48,
+   "growth": 1.6,
+   "dpsIndex": 0.35,
+   "hasScaleMech": false
+  },
+  {
+   "id": "w_bash",
+   "cls": "warrior",
+   "slot": "small",
+   "type": "arc",
+   "cost": 0,
+   "cd": 7,
+   "grow": 0.15,
+   "typeHandled": true,
+   "lv1Total": 3.2,
+   "lv3Total": 4.16,
+   "lv5Total": 5.12,
+   "growth": 1.6,
+   "dpsIndex": 0.457,
+   "hasScaleMech": false
+  },
+  {
+   "id": "w_charge",
+   "cls": "warrior",
+   "slot": "small",
+   "type": "dash",
+   "cost": 0,
+   "cd": 9,
+   "grow": 0.15,
+   "typeHandled": true,
+   "lv1Total": 3,
+   "lv3Total": 3.9,
+   "lv5Total": 4.8,
+   "growth": 1.6,
+   "dpsIndex": 0.333,
+   "hasScaleMech": false
+  },
+  {
+   "id": "w_warcry",
+   "cls": "warrior",
+   "slot": "small",
+   "type": "buff",
+   "cost": 0,
+   "cd": 14,
+   "grow": 0.15,
+   "typeHandled": true,
+   "lv1Total": 0,
+   "lv3Total": 0,
+   "lv5Total": 0,
+   "growth": null,
+   "dpsIndex": 0,
+   "hasScaleMech": false
+  },
+  {
+   "id": "w_break",
+   "cls": "warrior",
+   "slot": "small",
+   "type": "arc",
+   "cost": 0,
+   "cd": 8,
+   "grow": 0.15,
+   "typeHandled": true,
+   "lv1Total": 3.8,
+   "lv3Total": 4.94,
+   "lv5Total": 6.08,
+   "growth": 1.6,
+   "dpsIndex": 0.475,
+   "hasScaleMech": false
+  },
+  {
+   "id": "w_quake",
+   "cls": "warrior",
+   "slot": "small",
+   "type": "nova",
+   "cost": 0,
+   "cd": 11,
+   "grow": 0.15,
+   "typeHandled": true,
+   "lv1Total": 6.16,
+   "lv3Total": 8.01,
+   "lv5Total": 9.86,
+   "growth": 1.6,
+   "dpsIndex": 0.56,
+   "hasScaleMech": false
+  },
+  {
+   "id": "w_bloodrage",
+   "cls": "warrior",
+   "slot": "small",
+   "type": "buff",
+   "cost": 0,
+   "cd": 10,
+   "grow": 0.15,
+   "typeHandled": true,
+   "lv1Total": 0,
+   "lv3Total": 0,
+   "lv5Total": 0,
+   "growth": null,
+   "dpsIndex": 0,
+   "hasScaleMech": false
+  },
+  {
+   "id": "w_ironwall",
+   "cls": "warrior",
+   "slot": "small",
+   "type": "shield",
+   "cost": 0,
+   "cd": 16,
+   "grow": 0.15,
+   "typeHandled": true,
+   "lv1Total": 0,
+   "lv3Total": 0,
+   "lv5Total": 0,
+   "growth": null,
+   "dpsIndex": 0,
+   "hasScaleMech": false
+  },
+  {
+   "id": "w_axe",
+   "cls": "warrior",
+   "slot": "small",
+   "type": "shot",
+   "cost": 0,
+   "cd": 6,
+   "grow": 0.15,
+   "typeHandled": true,
+   "lv1Total": 3,
+   "lv3Total": 3.9,
+   "lv5Total": 4.8,
+   "growth": 1.6,
+   "dpsIndex": 0.5,
+   "hasScaleMech": false
+  },
+  {
+   "id": "w_gust",
+   "cls": "warrior",
+   "slot": "small",
+   "type": "buff",
+   "cost": 0,
+   "cd": 10,
+   "grow": 0.15,
+   "typeHandled": true,
+   "lv1Total": 0,
+   "lv3Total": 0,
+   "lv5Total": 0,
+   "growth": null,
+   "dpsIndex": 0,
+   "hasScaleMech": false
+  },
+  {
+   "id": "w_execute",
+   "cls": "warrior",
+   "slot": "small",
+   "type": "arc",
+   "cost": 0,
+   "cd": 12,
+   "grow": 0.15,
+   "typeHandled": true,
+   "lv1Total": 3.5,
+   "lv3Total": 4.55,
+   "lv5Total": 5.6,
+   "growth": 1.6,
+   "dpsIndex": 0.292,
+   "hasScaleMech": false
+  },
+  {
+   "id": "w_riposte",
+   "cls": "warrior",
+   "slot": "small",
+   "type": "stance",
+   "cost": 0,
+   "cd": 12,
+   "grow": 0.15,
+   "typeHandled": true,
+   "lv1Total": 6,
+   "lv3Total": 7.8,
+   "lv5Total": 9.6,
+   "growth": 1.6,
+   "dpsIndex": 0.5,
+   "hasScaleMech": false
+  },
+  {
+   "id": "w_storm",
+   "cls": "warrior",
+   "slot": "ult",
+   "type": "zone",
+   "cost": 100,
+   "cd": 45,
+   "grow": 0.15,
+   "typeHandled": true,
+   "lv1Total": 33,
+   "lv3Total": 50.05,
+   "lv5Total": 61.6,
+   "growth": 1.87,
+   "dpsIndex": 0.733,
+   "hasScaleMech": false
+  },
+  {
+   "id": "w_avatar",
+   "cls": "warrior",
+   "slot": "ult",
+   "type": "buff",
+   "cost": 100,
+   "cd": 60,
+   "grow": 0.15,
+   "typeHandled": true,
+   "lv1Total": 0,
+   "lv3Total": 0,
+   "lv5Total": 0,
+   "growth": null,
+   "dpsIndex": 0,
+   "hasScaleMech": false
+  },
+  {
+   "id": "w_laststand",
+   "cls": "warrior",
+   "slot": "ult",
+   "type": "buff",
+   "cost": 100,
+   "cd": 75,
+   "grow": 0.15,
+   "typeHandled": true,
+   "lv1Total": 0,
+   "lv3Total": 0,
+   "lv5Total": 0,
+   "growth": null,
+   "dpsIndex": 0,
+   "hasScaleMech": false
+  },
+  {
+   "id": "w_soulcut",
+   "cls": "warrior",
+   "slot": "ult",
+   "type": "arc",
+   "cost": 100,
+   "cd": 50,
+   "grow": 0.15,
+   "typeHandled": true,
+   "lv1Total": 24,
+   "lv3Total": 31.2,
+   "lv5Total": 38.4,
+   "growth": 1.6,
+   "dpsIndex": 0.48,
+   "hasScaleMech": false
+  },
+  {
+   "id": "r_triple",
+   "cls": "ranger",
+   "slot": "small",
+   "type": "shot",
+   "cost": 8,
+   "cd": 6,
+   "grow": 0.15,
+   "typeHandled": true,
+   "lv1Total": 12,
+   "lv3Total": 20.8,
+   "lv5Total": 32,
+   "growth": 2.67,
+   "dpsIndex": 2,
+   "hasScaleMech": false
+  },
+  {
+   "id": "r_pierce",
+   "cls": "ranger",
+   "slot": "small",
+   "type": "shot",
+   "cost": 9,
+   "cd": 7,
+   "grow": 0.15,
+   "typeHandled": true,
+   "lv1Total": 7.15,
+   "lv3Total": 9.29,
+   "lv5Total": 11.44,
+   "growth": 1.6,
+   "dpsIndex": 1.021,
+   "hasScaleMech": false
+  },
+  {
+   "id": "r_trap",
+   "cls": "ranger",
+   "slot": "small",
+   "type": "trap",
+   "cost": 10,
+   "cd": 12,
+   "grow": 0.15,
+   "typeHandled": true,
+   "lv1Total": 4,
+   "lv3Total": 5.2,
+   "lv5Total": 6.4,
+   "growth": 1.6,
+   "dpsIndex": 0.333,
+   "hasScaleMech": false
+  },
+  {
+   "id": "r_backjump",
+   "cls": "ranger",
+   "slot": "small",
+   "type": "dash",
+   "cost": 6,
+   "cd": 8,
+   "grow": 0.15,
+   "typeHandled": true,
+   "lv1Total": 2.6,
+   "lv3Total": 3.38,
+   "lv5Total": 4.16,
+   "growth": 1.6,
+   "dpsIndex": 0.325,
+   "hasScaleMech": false
+  },
+  {
+   "id": "r_poison",
+   "cls": "ranger",
+   "slot": "small",
+   "type": "shot",
+   "cost": 7,
+   "cd": 6,
+   "grow": 0.15,
+   "typeHandled": true,
+   "lv1Total": 3,
+   "lv3Total": 3.9,
+   "lv5Total": 4.8,
+   "growth": 1.6,
+   "dpsIndex": 0.5,
+   "hasScaleMech": false
+  },
+  {
+   "id": "r_rain",
+   "cls": "ranger",
+   "slot": "small",
+   "type": "rain",
+   "cost": 13,
+   "cd": 14,
+   "grow": 0.15,
+   "typeHandled": true,
+   "lv1Total": 15,
+   "lv3Total": 31.2,
+   "lv5Total": 48,
+   "growth": 3.2,
+   "dpsIndex": 1.071,
+   "hasScaleMech": false
+  },
+  {
+   "id": "r_hawk",
+   "cls": "ranger",
+   "slot": "small",
+   "type": "buff",
+   "cost": 10,
+   "cd": 15,
+   "grow": 0.15,
+   "typeHandled": true,
+   "lv1Total": 0,
+   "lv3Total": 0,
+   "lv5Total": 0,
+   "growth": null,
+   "dpsIndex": 0,
+   "hasScaleMech": false
+  },
+  {
+   "id": "r_blast",
+   "cls": "ranger",
+   "slot": "small",
+   "type": "shot",
+   "cost": 11,
+   "cd": 10,
+   "grow": 0.15,
+   "typeHandled": true,
+   "lv1Total": 4.2,
+   "lv3Total": 5.46,
+   "lv5Total": 6.72,
+   "growth": 1.6,
+   "dpsIndex": 0.42,
+   "hasScaleMech": false
+  },
+  {
+   "id": "r_mark",
+   "cls": "ranger",
+   "slot": "small",
+   "type": "mark",
+   "cost": 8,
+   "cd": 10,
+   "grow": 0.15,
+   "typeHandled": true,
+   "lv1Total": 0,
+   "lv3Total": 0,
+   "lv5Total": 0,
+   "growth": null,
+   "dpsIndex": 0,
+   "hasScaleMech": false
+  },
+  {
+   "id": "r_sprint",
+   "cls": "ranger",
+   "slot": "small",
+   "type": "buff",
+   "cost": 5,
+   "cd": 10,
+   "grow": 0.15,
+   "typeHandled": true,
+   "lv1Total": 0,
+   "lv3Total": 0,
+   "lv5Total": 0,
+   "growth": null,
+   "dpsIndex": 0,
+   "hasScaleMech": false
+  },
+  {
+   "id": "r_spread",
+   "cls": "ranger",
+   "slot": "small",
+   "type": "shot",
+   "cost": 9,
+   "cd": 9,
+   "grow": 0.15,
+   "typeHandled": true,
+   "lv1Total": 8,
+   "lv3Total": 12.48,
+   "lv5Total": 17.92,
+   "growth": 2.24,
+   "dpsIndex": 0.889,
+   "hasScaleMech": false
+  },
+  {
+   "id": "r_shadow",
+   "cls": "ranger",
+   "slot": "small",
+   "type": "blink",
+   "cost": 10,
+   "cd": 12,
+   "grow": 0.15,
+   "typeHandled": true,
+   "lv1Total": 0,
+   "lv3Total": 0,
+   "lv5Total": 0,
+   "growth": null,
+   "dpsIndex": 0,
+   "hasScaleMech": false
+  },
+  {
+   "id": "r_volley",
+   "cls": "ranger",
+   "slot": "ult",
+   "type": "rain",
+   "cost": 65,
+   "cd": 55,
+   "grow": 0.15,
+   "typeHandled": true,
+   "lv1Total": 59.4,
+   "lv3Total": 111.54,
+   "lv5Total": 184.8,
+   "growth": 3.11,
+   "dpsIndex": 1.08,
+   "hasScaleMech": false
+  },
+  {
+   "id": "r_snipe",
+   "cls": "ranger",
+   "slot": "ult",
+   "type": "shot",
+   "cost": 65,
+   "cd": 45,
+   "grow": 0.15,
+   "typeHandled": true,
+   "lv1Total": 32,
+   "lv3Total": 41.6,
+   "lv5Total": 51.2,
+   "growth": 1.6,
+   "dpsIndex": 0.711,
+   "hasScaleMech": false
+  },
+  {
+   "id": "r_clone",
+   "cls": "ranger",
+   "slot": "ult",
+   "type": "summon",
+   "cost": 65,
+   "cd": 60,
+   "grow": 0.15,
+   "typeHandled": true,
+   "lv1Total": 38,
+   "lv3Total": 54.08,
+   "lv5Total": 72.32,
+   "growth": 1.9,
+   "dpsIndex": 0.633,
+   "hasScaleMech": false
+  },
+  {
+   "id": "r_hunt",
+   "cls": "ranger",
+   "slot": "ult",
+   "type": "buff",
+   "cost": 65,
+   "cd": 70,
+   "grow": 0.15,
+   "typeHandled": true,
+   "lv1Total": 0,
+   "lv3Total": 0,
+   "lv5Total": 0,
+   "growth": null,
+   "dpsIndex": 0,
+   "hasScaleMech": false
+  },
+  {
+   "id": "m_fireball",
+   "cls": "mage",
+   "slot": "small",
+   "type": "channel",
+   "cost": 30,
+   "cd": 6,
+   "grow": 0.15,
+   "typeHandled": true,
+   "lv1Total": 4.5,
+   "lv3Total": 5.85,
+   "lv5Total": 7.2,
+   "growth": 1.6,
+   "dpsIndex": 0.75,
+   "hasScaleMech": false
+  },
+  {
+   "id": "m_ice",
+   "cls": "mage",
+   "slot": "small",
+   "type": "icefall",
+   "cost": 22,
+   "cd": 5,
+   "grow": 0.15,
+   "typeHandled": true,
+   "lv1Total": 4.5,
+   "lv3Total": 5.85,
+   "lv5Total": 7.2,
+   "growth": 1.6,
+   "dpsIndex": 0.9,
+   "hasScaleMech": false
+  },
+  {
+   "id": "m_blink",
+   "cls": "mage",
+   "slot": "small",
+   "type": "blink",
+   "cost": 20,
+   "cd": 9,
+   "grow": 0.15,
+   "typeHandled": true,
+   "lv1Total": 0,
+   "lv3Total": 0,
+   "lv5Total": 0,
+   "growth": null,
+   "dpsIndex": 0,
+   "hasScaleMech": false
+  },
+  {
+   "id": "m_missiles",
+   "cls": "mage",
+   "slot": "small",
+   "type": "shot",
+   "cost": 18,
+   "cd": 6,
+   "grow": 0.25,
+   "typeHandled": true,
+   "lv1Total": 4.8,
+   "lv3Total": 9.6,
+   "lv5Total": 16,
+   "growth": 3.33,
+   "dpsIndex": 0.8,
+   "hasScaleMech": false
+  },
+  {
+   "id": "m_chain",
+   "cls": "mage",
+   "slot": "small",
+   "type": "chain",
+   "cost": 30,
+   "cd": 9,
+   "grow": 0.45,
+   "typeHandled": true,
+   "lv1Total": 6.3,
+   "lv3Total": 15.96,
+   "lv5Total": 29.4,
+   "growth": 4.67,
+   "dpsIndex": 0.7,
+   "hasScaleMech": false
+  },
+  {
+   "id": "m_frostnova",
+   "cls": "mage",
+   "slot": "small",
+   "type": "nova",
+   "cost": 35,
+   "cd": 14,
+   "grow": 0.15,
+   "typeHandled": true,
+   "lv1Total": 2.8,
+   "lv3Total": 3.64,
+   "lv5Total": 4.48,
+   "growth": 1.6,
+   "dpsIndex": 0.2,
+   "hasScaleMech": false
+  },
+  {
+   "id": "m_shield",
+   "cls": "mage",
+   "slot": "small",
+   "type": "shield",
+   "cost": 25,
+   "cd": 15,
+   "grow": 0.15,
+   "typeHandled": true,
+   "lv1Total": 0,
+   "lv3Total": 0,
+   "lv5Total": 0,
+   "growth": null,
+   "dpsIndex": 0,
+   "hasScaleMech": false
+  },
+  {
+   "id": "m_burn",
+   "cls": "mage",
+   "slot": "small",
+   "type": "dot",
+   "cost": 30,
+   "cd": 10,
+   "grow": 0.15,
+   "typeHandled": true,
+   "lv1Total": 28.8,
+   "lv3Total": 41.18,
+   "lv5Total": 55.3,
+   "growth": 1.92,
+   "dpsIndex": 2.88,
+   "hasScaleMech": false
+  },
+  {
+   "id": "m_rift",
+   "cls": "mage",
+   "slot": "small",
+   "type": "zone",
+   "cost": 40,
+   "cd": 16,
+   "grow": 0.15,
+   "typeHandled": true,
+   "lv1Total": 6,
+   "lv3Total": 9.36,
+   "lv5Total": 11.52,
+   "growth": 1.92,
+   "dpsIndex": 0.375,
+   "hasScaleMech": false
+  },
+  {
+   "id": "m_surge",
+   "cls": "mage",
+   "slot": "small",
+   "type": "buff",
+   "cost": 0,
+   "cd": 18,
+   "grow": 0.15,
+   "typeHandled": true,
+   "lv1Total": 0,
+   "lv3Total": 0,
+   "lv5Total": 0,
+   "growth": null,
+   "dpsIndex": 0,
+   "hasScaleMech": false
+  },
+  {
+   "id": "m_meteor",
+   "cls": "mage",
+   "slot": "small",
+   "type": "meteor",
+   "cost": 45,
+   "cd": 15,
+   "grow": 0.12,
+   "typeHandled": true,
+   "lv1Total": 3.6,
+   "lv3Total": 4.46,
+   "lv5Total": 5.33,
+   "growth": 1.48,
+   "dpsIndex": 0.24,
+   "hasScaleMech": false
+  },
+  {
+   "id": "m_image",
+   "cls": "mage",
+   "slot": "small",
+   "type": "summon",
+   "cost": 30,
+   "cd": 20,
+   "grow": 0.15,
+   "typeHandled": true,
+   "lv1Total": 2,
+   "lv3Total": 2.6,
+   "lv5Total": 3.2,
+   "growth": 1.6,
+   "dpsIndex": 0.1,
+   "hasScaleMech": false
+  },
+  {
+   "id": "m_blizzard",
+   "cls": "mage",
+   "slot": "ult",
+   "type": "zone",
+   "cost": 80,
+   "cd": 60,
+   "grow": 0.15,
+   "typeHandled": true,
+   "lv1Total": 15,
+   "lv3Total": 23.4,
+   "lv5Total": 28.8,
+   "growth": 1.92,
+   "dpsIndex": 0.25,
+   "hasScaleMech": false
+  },
+  {
+   "id": "m_ray",
+   "cls": "mage",
+   "slot": "ult",
+   "type": "beam",
+   "cost": 80,
+   "cd": 55,
+   "grow": 0.15,
+   "typeHandled": true,
+   "lv1Total": 20.25,
+   "lv3Total": 28.96,
+   "lv5Total": 38.88,
+   "growth": 1.92,
+   "dpsIndex": 0.368,
+   "hasScaleMech": false
+  },
+  {
+   "id": "m_stop",
+   "cls": "mage",
+   "slot": "ult",
+   "type": "stop",
+   "cost": 80,
+   "cd": 90,
+   "grow": 0.15,
+   "typeHandled": true,
+   "lv1Total": 3,
+   "lv3Total": 3.9,
+   "lv5Total": 4.8,
+   "growth": 1.6,
+   "dpsIndex": 0.033,
+   "hasScaleMech": false
+  },
+  {
+   "id": "m_resonance",
+   "cls": "mage",
+   "slot": "ult",
+   "type": "buff",
+   "cost": 80,
+   "cd": 75,
+   "grow": 0.15,
+   "typeHandled": true,
+   "lv1Total": 0,
+   "lv3Total": 0,
+   "lv5Total": 0,
+   "growth": null,
+   "dpsIndex": 0,
+   "hasScaleMech": false
+  }
+ ],
+ "books": [
+  {
+   "id": "b_def",
+   "cls": "warrior",
+   "name": "防御术",
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "v": [
+    0.05,
+    0.08,
+    0.15,
+    0.2
+   ]
+  },
+  {
+   "id": "b_leech",
+   "cls": "warrior",
+   "name": "物理吸血",
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "v": [
+    0.05,
+    0.08,
+    0.12,
+    0.17
+   ]
+  },
+  {
+   "id": "b_fury",
+   "cls": "warrior",
+   "name": "狂战之血",
+   "flag": "fury",
+   "flagHits": [],
+   "badStats": [],
+   "v": [
+    0.1,
+    0.15,
+    0.22,
+    0.3
+   ]
+  },
+  {
+   "id": "b_undying",
+   "cls": "warrior",
+   "name": "不屈战魂",
+   "flag": "undying",
+   "flagHits": [
+    "game.js×1"
+   ],
+   "badStats": [],
+   "v": [
+    0.25,
+    0.3,
+    0.35,
+    0.4
+   ]
+  },
+  {
+   "id": "b_rage",
+   "cls": "warrior",
+   "name": "怒气之源",
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "v": [
+    0.125,
+    0.25,
+    0.375,
+    0.5
+   ]
+  },
+  {
+   "id": "b_shieldwall",
+   "cls": "warrior",
+   "name": "盾墙",
+   "flag": "shieldwall",
+   "flagHits": [
+    "game.js×2"
+   ],
+   "badStats": [],
+   "v": [
+    12,
+    10,
+    8,
+    6
+   ]
+  },
+  {
+   "id": "b_boil",
+   "cls": "warrior",
+   "name": "战意沸腾",
+   "flag": "boil",
+   "flagHits": [
+    "game.js×4"
+   ],
+   "badStats": [],
+   "v": [
+    5,
+    8,
+    12,
+    15
+   ]
+  },
+  {
+   "id": "b_giant",
+   "cls": "warrior",
+   "name": "巨人杀手",
+   "flag": "giant",
+   "flagHits": [],
+   "badStats": [],
+   "v": [
+    0.12,
+    0.18,
+    0.26,
+    0.35
+   ]
+  },
+  {
+   "id": "b_exec",
+   "cls": "warrior",
+   "name": "处决者",
+   "flag": "executioner",
+   "flagHits": [],
+   "badStats": [],
+   "v": [
+    0.25,
+    0.4,
+    0.55,
+    0.75
+   ]
+  },
+  {
+   "id": "b_regen",
+   "cls": "warrior",
+   "name": "回春",
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "v": [
+    0.002,
+    0.003,
+    0.004,
+    0.005
+   ]
+  },
+  {
+   "id": "b_arrow",
+   "cls": "ranger",
+   "name": "箭矢精通",
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "v": [
+    0.08,
+    0.14,
+    0.22,
+    0.3
+   ]
+  },
+  {
+   "id": "b_multi",
+   "cls": "ranger",
+   "name": "多重射击",
+   "flag": "multishotbook",
+   "flagHits": [
+    "game.js×2"
+   ],
+   "badStats": [],
+   "v": [
+    0.3,
+    0.4,
+    0.5,
+    0.6
+   ]
+  },
+  {
+   "id": "b_weak",
+   "cls": "ranger",
+   "name": "弱点洞察",
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "v": [
+    0.06,
+    0.1,
+    0.15,
+    0.22
+   ]
+  },
+  {
+   "id": "b_mark",
+   "cls": "ranger",
+   "name": "猎人印记",
+   "flag": "markboom",
+   "flagHits": [
+    "game.js×2"
+   ],
+   "badStats": [],
+   "v": [
+    0.8,
+    1.2,
+    1.7,
+    2.4
+   ]
+  },
+  {
+   "id": "b_pierce3",
+   "cls": "ranger",
+   "name": "穿甲箭",
+   "flag": "piercebook",
+   "flagHits": [
+    "game.js×1"
+   ],
+   "badStats": [],
+   "v": [
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "id": "b_sniper",
+   "cls": "ranger",
+   "name": "狙击手",
+   "flag": "sniperbook",
+   "flagHits": [
+    "game.js×2"
+   ],
+   "badStats": [],
+   "v": [
+    0.25,
+    0.4,
+    0.6,
+    0.85
+   ]
+  },
+  {
+   "id": "b_head",
+   "cls": "ranger",
+   "name": "爆头",
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "v": [
+    0.25,
+    0.4,
+    0.6,
+    0.85
+   ]
+  },
+  {
+   "id": "b_instinct",
+   "cls": "ranger",
+   "name": "生存本能",
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "v": [
+    0.05,
+    0.08,
+    0.12,
+    0.18
+   ]
+  },
+  {
+   "id": "b_track",
+   "cls": "ranger",
+   "name": "追踪",
+   "flag": "far",
+   "flagHits": [],
+   "badStats": [],
+   "v": [
+    0.15,
+    0.25,
+    0.35,
+    0.5
+   ]
+  },
+  {
+   "id": "b_focus",
+   "cls": "ranger",
+   "name": "专注之源",
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "v": [
+    0.1,
+    0.2,
+    0.3,
+    0.4
+   ]
+  },
+  {
+   "id": "b_spellvamp",
+   "cls": "mage",
+   "name": "法术吸血",
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "v": [
+    0.05,
+    0.08,
+    0.12,
+    0.17
+   ]
+  },
+  {
+   "id": "b_cdr",
+   "cls": "mage",
+   "name": "冷却缩减",
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "v": [
+    0.08,
+    0.13,
+    0.19,
+    0.26
+   ]
+  },
+  {
+   "id": "b_mana",
+   "cls": "mage",
+   "name": "法力上限",
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "v": [
+    0.2,
+    0.35,
+    0.55,
+    0.8
+   ]
+  },
+  {
+   "id": "b_freezeamp",
+   "cls": "mage",
+   "name": "元素凝固",
+   "flag": "freezeamp",
+   "flagHits": [
+    "skills.js×2"
+   ],
+   "badStats": [],
+   "v": [
+    0.5,
+    0.8,
+    1.2,
+    1.7
+   ]
+  },
+  {
+   "id": "b_overflow",
+   "cls": "mage",
+   "name": "法力溢出",
+   "flag": "overflow",
+   "flagHits": [
+    "game.js×3"
+   ],
+   "badStats": [],
+   "v": [
+    0.1,
+    0.15,
+    0.2,
+    0.28
+   ]
+  },
+  {
+   "id": "b_frost",
+   "cls": "mage",
+   "name": "冰霜之心",
+   "flag": "frostamp",
+   "flagHits": [],
+   "badStats": [],
+   "v": [
+    0.1,
+    0.15,
+    0.2,
+    0.28
+   ]
+  },
+  {
+   "id": "b_echo",
+   "cls": "mage",
+   "name": "咒术回响",
+   "flag": "echo",
+   "flagHits": [
+    "skills.js×2"
+   ],
+   "badStats": [],
+   "v": [
+    0.08,
+    0.12,
+    0.17,
+    0.24
+   ]
+  },
+  {
+   "id": "b_overload",
+   "cls": "mage",
+   "name": "奥术过载",
+   "flag": "overload",
+   "flagHits": [
+    "skills.js×1"
+   ],
+   "badStats": [],
+   "v": [
+    0.15,
+    0.22,
+    0.3,
+    0.4
+   ]
+  },
+  {
+   "id": "b_shieldup",
+   "cls": "mage",
+   "name": "护盾强化",
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "v": [
+    0.25,
+    0.4,
+    0.6,
+    0.85
+   ]
+  },
+  {
+   "id": "b_twist",
+   "cls": "mage",
+   "name": "时间扭曲",
+   "flag": "twist",
+   "flagHits": [],
+   "badStats": [],
+   "v": [
+    0.15,
+    0.22,
+    0.3,
+    0.4
+   ]
+  }
+ ],
+ "tree": [
+  {
+   "id": "w_a1",
+   "cls": "warrior",
+   "branch": "a",
+   "name": "力劈",
+   "max": 4,
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "stats": {
+    "atkPct": [
+     0.045,
+     0.09,
+     0.135,
+     0.18
+    ]
+   }
+  },
+  {
+   "id": "w_a2",
+   "cls": "warrior",
+   "branch": "a",
+   "name": "破甲",
+   "max": 4,
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "stats": {
+    "basicPen": [
+     0.075,
+     0.15,
+     0.225,
+     0.3
+    ]
+   }
+  },
+  {
+   "id": "w_a3",
+   "cls": "warrior",
+   "branch": "a",
+   "name": "体魄",
+   "max": 4,
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "stats": {
+    "staminaMax": [
+     25,
+     50,
+     75,
+     100
+    ]
+   }
+  },
+  {
+   "id": "w_big_a",
+   "cls": "warrior",
+   "branch": "a",
+   "name": "防御转攻",
+   "max": 3,
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "stats": {
+    "atkFromDef": [
+     0.2,
+     0.3,
+     0.4
+    ]
+   }
+  },
+  {
+   "id": "w_b1",
+   "cls": "warrior",
+   "branch": "b",
+   "name": "锐目",
+   "max": 4,
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "stats": {
+    "critAdd": [
+     0.0225,
+     0.045,
+     0.0675,
+     0.09
+    ]
+   }
+  },
+  {
+   "id": "w_b2",
+   "cls": "warrior",
+   "branch": "b",
+   "name": "重锤",
+   "max": 3,
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "stats": {
+    "heavyDmg": [
+     0.09,
+     0.18,
+     0.27
+    ]
+   }
+  },
+  {
+   "id": "w_b3",
+   "cls": "warrior",
+   "branch": "b",
+   "name": "嗜血",
+   "max": 3,
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "stats": {
+    "critHeal": [
+     0.005,
+     0.01,
+     0.015
+    ]
+   }
+  },
+  {
+   "id": "w_big_b",
+   "cls": "warrior",
+   "branch": "b",
+   "name": "杀戮回响",
+   "max": 3,
+   "flag": "killrush",
+   "flagHits": [
+    "game.js×1"
+   ],
+   "badStats": [],
+   "stats": {
+    "killHeal": [
+     0.04,
+     0.06,
+     0.08
+    ]
+   }
+  },
+  {
+   "id": "w_c1",
+   "cls": "warrior",
+   "branch": "c",
+   "name": "铁骨",
+   "max": 4,
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "stats": {
+    "defPct": [
+     0.05,
+     0.1,
+     0.15,
+     0.2
+    ]
+   }
+  },
+  {
+   "id": "w_c2",
+   "cls": "warrior",
+   "branch": "c",
+   "name": "韧皮",
+   "max": 4,
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "stats": {
+    "dmgTakenPct": [
+     -0.02,
+     -0.04,
+     -0.06,
+     -0.08
+    ]
+   }
+  },
+  {
+   "id": "w_c3",
+   "cls": "warrior",
+   "branch": "c",
+   "name": "血厚",
+   "max": 3,
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "stats": {
+    "hpPct": [
+     0.04,
+     0.08,
+     0.12
+    ]
+   }
+  },
+  {
+   "id": "w_big_c",
+   "cls": "warrior",
+   "branch": "c",
+   "name": "余震",
+   "max": 3,
+   "flag": "aftershock",
+   "flagHits": [
+    "game.js×1"
+   ],
+   "badStats": [],
+   "stats": {
+    "heavyHeal": [
+     0.03,
+     0.045,
+     0.06
+    ]
+   }
+  },
+  {
+   "id": "w_x_ab",
+   "cls": "warrior",
+   "branch": "cross",
+   "name": "暴怒",
+   "max": 1,
+   "flag": "critspd",
+   "flagHits": [
+    "game.js×2"
+   ],
+   "badStats": [],
+   "stats": null
+  },
+  {
+   "id": "w_x_ac",
+   "cls": "warrior",
+   "branch": "cross",
+   "name": "铁血",
+   "max": 1,
+   "flag": "lowdef",
+   "flagHits": [
+    "game.js×1"
+   ],
+   "badStats": [],
+   "stats": null
+  },
+  {
+   "id": "w_x_bc",
+   "cls": "warrior",
+   "branch": "cross",
+   "name": "不屈",
+   "max": 1,
+   "flag": "undying",
+   "flagHits": [
+    "game.js×1"
+   ],
+   "badStats": [],
+   "stats": null
+  },
+  {
+   "id": "r_a1",
+   "cls": "ranger",
+   "branch": "a",
+   "name": "鹰眼",
+   "max": 4,
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "stats": {
+    "critAdd": [
+     0.0225,
+     0.045,
+     0.0675,
+     0.09
+    ]
+   }
+  },
+  {
+   "id": "r_a2",
+   "cls": "ranger",
+   "branch": "a",
+   "name": "致命",
+   "max": 4,
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "stats": {
+    "critDmgAdd": [
+     0.12,
+     0.24,
+     0.36,
+     0.48
+    ]
+   }
+  },
+  {
+   "id": "r_a3",
+   "cls": "ranger",
+   "branch": "a",
+   "name": "体魄",
+   "max": 4,
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "stats": {
+    "staminaMax": [
+     20,
+     40,
+     60,
+     80
+    ]
+   }
+  },
+  {
+   "id": "r_big_a",
+   "cls": "ranger",
+   "branch": "a",
+   "name": "连珠",
+   "max": 3,
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "stats": {
+    "volleyN": [
+     5,
+     4,
+     3
+    ],
+    "volleyDmg": [
+     0.5,
+     0.6,
+     0.7
+    ]
+   }
+  },
+  {
+   "id": "r_b1",
+   "cls": "ranger",
+   "branch": "b",
+   "name": "疾风",
+   "max": 4,
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "stats": {
+    "atkSpdPct": [
+     0.045,
+     0.09,
+     0.135,
+     0.18
+    ]
+   }
+  },
+  {
+   "id": "r_b2",
+   "cls": "ranger",
+   "branch": "b",
+   "name": "轻盈",
+   "max": 4,
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "stats": {
+    "spdPct": [
+     0.025,
+     0.05,
+     0.075,
+     0.1
+    ]
+   }
+  },
+  {
+   "id": "r_b3",
+   "cls": "ranger",
+   "branch": "b",
+   "name": "蓄势",
+   "max": 3,
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "stats": {
+    "chargeMaxPct": [
+     0.05,
+     0.1,
+     0.15
+    ]
+   }
+  },
+  {
+   "id": "r_big_b",
+   "cls": "ranger",
+   "branch": "b",
+   "name": "狩猎节奏",
+   "max": 3,
+   "flag": null,
+   "flagHits": null,
+   "badStats": [
+    "focusCap",
+    "focusDmg"
+   ],
+   "stats": {
+    "focusCap": [
+     5,
+     6,
+     7
+    ],
+    "focusDmg": [
+     0.06,
+     0.09,
+     0.12
+    ]
+   }
+  },
+  {
+   "id": "r_c1",
+   "cls": "ranger",
+   "branch": "c",
+   "name": "耐力",
+   "max": 4,
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "stats": {
+    "hpPct": [
+     0.03,
+     0.06,
+     0.09,
+     0.12
+    ]
+   }
+  },
+  {
+   "id": "r_c2",
+   "cls": "ranger",
+   "branch": "c",
+   "name": "轻步",
+   "max": 3,
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "stats": {
+    "dodge": [
+     0.025,
+     0.05,
+     0.075
+    ]
+   }
+  },
+  {
+   "id": "r_c3",
+   "cls": "ranger",
+   "branch": "c",
+   "name": "远射",
+   "max": 3,
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "stats": {
+    "rangePct": [
+     0.04,
+     0.08,
+     0.12
+    ]
+   }
+  },
+  {
+   "id": "r_big_c",
+   "cls": "ranger",
+   "branch": "c",
+   "name": "影袭",
+   "max": 3,
+   "flag": "killspeed",
+   "flagHits": [],
+   "badStats": [],
+   "stats": {
+    "killspeed": [
+     1.5,
+     2,
+     2.5
+    ]
+   }
+  },
+  {
+   "id": "r_x_ab",
+   "cls": "ranger",
+   "branch": "cross",
+   "name": "顺风",
+   "max": 1,
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "stats": {
+    "atkSpdPct": [
+     0.06
+    ],
+    "critAdd": [
+     0.04
+    ]
+   }
+  },
+  {
+   "id": "r_x_ac",
+   "cls": "ranger",
+   "branch": "cross",
+   "name": "拾荒",
+   "max": 1,
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "stats": {
+    "goldPct": [
+     0.2
+    ]
+   }
+  },
+  {
+   "id": "r_x_bc",
+   "cls": "ranger",
+   "branch": "cross",
+   "name": "猎手直觉",
+   "max": 1,
+   "flag": "hunterinstinct",
+   "flagHits": [
+    "game.js×1"
+   ],
+   "badStats": [],
+   "stats": null
+  },
+  {
+   "id": "m_a1",
+   "cls": "mage",
+   "branch": "a",
+   "name": "奥术精通",
+   "max": 5,
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "stats": {
+    "apPct": [
+     0.045,
+     0.09,
+     0.135,
+     0.18,
+     0.225
+    ]
+   }
+  },
+  {
+   "id": "m_a2",
+   "cls": "mage",
+   "branch": "a",
+   "name": "元素亲和",
+   "max": 4,
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "stats": {
+    "skillDmgPct": [
+     0.045,
+     0.09,
+     0.135,
+     0.18
+    ]
+   }
+  },
+  {
+   "id": "m_a3",
+   "cls": "mage",
+   "branch": "a",
+   "name": "穿透",
+   "max": 3,
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "stats": {
+    "spellPen": [
+     0.06,
+     0.12,
+     0.18
+    ]
+   }
+  },
+  {
+   "id": "m_big_a",
+   "cls": "mage",
+   "branch": "a",
+   "name": "奥术洪流",
+   "max": 3,
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "stats": {
+    "arcanesurge": [
+     0.06,
+     0.09,
+     0.12
+    ]
+   }
+  },
+  {
+   "id": "m_b1",
+   "cls": "mage",
+   "branch": "b",
+   "name": "灼烧",
+   "max": 4,
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "stats": {
+    "dotDmgPct": [
+     0.075,
+     0.15,
+     0.225,
+     0.3
+    ]
+   }
+  },
+  {
+   "id": "m_b2",
+   "cls": "mage",
+   "branch": "b",
+   "name": "冰冷",
+   "max": 4,
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "stats": {
+    "ccDurPct": [
+     0.04,
+     0.08,
+     0.12,
+     0.16
+    ]
+   }
+  },
+  {
+   "id": "m_b3",
+   "cls": "mage",
+   "branch": "b",
+   "name": "扩散",
+   "max": 3,
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "stats": {
+    "radiusPct": [
+     0.04,
+     0.08,
+     0.12
+    ]
+   }
+  },
+  {
+   "id": "m_big_b",
+   "cls": "mage",
+   "branch": "b",
+   "name": "元素共鸣",
+   "max": 3,
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "stats": {
+    "resonance": [
+     0.12,
+     0.18,
+     0.25
+    ]
+   }
+  },
+  {
+   "id": "m_c1",
+   "cls": "mage",
+   "branch": "c",
+   "name": "法力泉",
+   "max": 3,
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "stats": {
+    "resPct": [
+     0.05,
+     0.1,
+     0.15
+    ]
+   }
+  },
+  {
+   "id": "m_c2",
+   "cls": "mage",
+   "branch": "c",
+   "name": "冥想",
+   "max": 4,
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "stats": {
+    "resRegenPct": [
+     0.05,
+     0.1,
+     0.15,
+     0.2
+    ]
+   }
+  },
+  {
+   "id": "m_c3",
+   "cls": "mage",
+   "branch": "c",
+   "name": "体魄",
+   "max": 3,
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "stats": {
+    "staminaMax": [
+     20,
+     40,
+     60
+    ]
+   }
+  },
+  {
+   "id": "m_big_c",
+   "cls": "mage",
+   "branch": "c",
+   "name": "法力护体",
+   "max": 3,
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "stats": {
+    "managuard": [
+     0.1,
+     0.15,
+     0.2
+    ]
+   }
+  },
+  {
+   "id": "m_x_ab",
+   "cls": "mage",
+   "branch": "cross",
+   "name": "灵光",
+   "max": 1,
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "stats": {
+    "expPct": [
+     0.1
+    ]
+   }
+  },
+  {
+   "id": "m_x_ac",
+   "cls": "mage",
+   "branch": "cross",
+   "name": "咒术",
+   "max": 1,
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "stats": {
+    "cdrPct": [
+     0.06
+    ]
+   }
+  },
+  {
+   "id": "m_x_bc",
+   "cls": "mage",
+   "branch": "cross",
+   "name": "冰火同源",
+   "max": 1,
+   "flag": "icefire",
+   "flagHits": [
+    "game.js×1"
+   ],
+   "badStats": [],
+   "stats": null
+  }
+ ],
+ "items": [
+  {
+   "id": "w_sword1",
+   "cls": "warrior",
+   "name": "铁剑",
+   "slot": "weapon",
+   "tier": 1,
+   "price": 80,
+   "stats": {
+    "atk": 14,
+    "basicBonus": 0.06
+   },
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "dup": false
+  },
+  {
+   "id": "w_sword2",
+   "cls": "warrior",
+   "name": "巨剑",
+   "slot": "weapon",
+   "tier": 2,
+   "price": 360,
+   "stats": {
+    "atk": 50,
+    "basicBonus": 0.12
+   },
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "dup": false
+  },
+  {
+   "id": "w_sword3",
+   "cls": "warrior",
+   "name": "破军",
+   "slot": "weapon",
+   "tier": 3,
+   "price": 1260,
+   "stats": {
+    "atk": 130,
+    "basicBonus": 0.17
+   },
+   "flag": "lowhp20",
+   "flagHits": [
+    "game.js×2"
+   ],
+   "badStats": [],
+   "dup": false
+  },
+  {
+   "id": "w_sword4",
+   "cls": "warrior",
+   "name": "赤霄",
+   "slot": "weapon",
+   "tier": 4,
+   "price": 1680,
+   "stats": {
+    "atk": 185,
+    "hp": 1250
+   },
+   "flag": "executioner",
+   "flagHits": [],
+   "badStats": [],
+   "dup": false
+  },
+  {
+   "id": "w_belt1",
+   "cls": "warrior",
+   "name": "力量腰带",
+   "slot": "trinket",
+   "tier": 1,
+   "price": 110,
+   "stats": {
+    "hp": 200
+   },
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "dup": false
+  },
+  {
+   "id": "w_armor1",
+   "cls": "warrior",
+   "name": "锁子甲",
+   "slot": "armor",
+   "tier": 1,
+   "price": 130,
+   "stats": {
+    "def": 12
+   },
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "dup": false
+  },
+  {
+   "id": "w_armor2",
+   "cls": "warrior",
+   "name": "板甲",
+   "slot": "armor",
+   "tier": 2,
+   "price": 340,
+   "stats": {
+    "def": 25,
+    "hp": 170
+   },
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "dup": false
+  },
+  {
+   "id": "w_armor3",
+   "cls": "warrior",
+   "name": "龙鳞甲",
+   "slot": "armor",
+   "tier": 3,
+   "price": 950,
+   "stats": {
+    "def": 60,
+    "hp": 440
+   },
+   "flag": "reflect10",
+   "flagHits": [
+    "game.js×1"
+   ],
+   "badStats": [],
+   "dup": false
+  },
+  {
+   "id": "w_armor4",
+   "cls": "warrior",
+   "name": "镇岳铠",
+   "slot": "armor",
+   "tier": 4,
+   "price": 1680,
+   "stats": {
+    "def": 100,
+    "hp": 1250,
+    "atk": 70
+   },
+   "flag": "block50",
+   "flagHits": [
+    "game.js×1"
+   ],
+   "badStats": [],
+   "dup": false
+  },
+  {
+   "id": "w_boot1",
+   "cls": "warrior",
+   "name": "战靴",
+   "slot": "boots",
+   "tier": 1,
+   "price": 100,
+   "stats": {
+    "spdPct": 0.1
+   },
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "dup": false
+  },
+  {
+   "id": "w_boot2",
+   "cls": "warrior",
+   "name": "疾风靴",
+   "slot": "boots",
+   "tier": 2,
+   "price": 360,
+   "stats": {
+    "spdPct": 0.16
+   },
+   "flag": "dashcd",
+   "flagHits": [
+    "game.js×1"
+   ],
+   "badStats": [],
+   "dup": false
+  },
+  {
+   "id": "w_amulet1",
+   "cls": "warrior",
+   "name": "护心镜",
+   "slot": "trinket",
+   "tier": 2,
+   "price": 310,
+   "stats": {
+    "hp": 200,
+    "def": 12
+   },
+   "flag": "block50",
+   "flagHits": [
+    "game.js×1"
+   ],
+   "badStats": [],
+   "dup": false
+  },
+  {
+   "id": "w_heart1",
+   "cls": "warrior",
+   "name": "泰坦之心",
+   "slot": "trinket",
+   "tier": 3,
+   "price": 1120,
+   "stats": {
+    "hp": 870
+   },
+   "flag": "regen1",
+   "flagHits": [
+    "game.js×1"
+   ],
+   "badStats": [],
+   "dup": false
+  },
+  {
+   "id": "w_rageheart",
+   "cls": "warrior",
+   "name": "血魔之怒",
+   "slot": "trinket",
+   "tier": 3,
+   "price": 1010,
+   "stats": {
+    "hp": 580,
+    "atk": 70
+   },
+   "flag": "lowshield",
+   "flagHits": [
+    "game.js×1"
+   ],
+   "badStats": [],
+   "dup": false
+  },
+  {
+   "id": "r_bow1",
+   "cls": "ranger",
+   "name": "短弓",
+   "slot": "weapon",
+   "tier": 1,
+   "price": 80,
+   "stats": {
+    "atk": 15,
+    "atkSpdPct": 0.07,
+    "basicBonus": 0.08
+   },
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "dup": false
+  },
+  {
+   "id": "r_bow2",
+   "cls": "ranger",
+   "name": "长弓",
+   "slot": "weapon",
+   "tier": 2,
+   "price": 350,
+   "stats": {
+    "atk": 40,
+    "rangePct": 0.15,
+    "basicBonus": 0.14
+   },
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "dup": false
+  },
+  {
+   "id": "r_bow3",
+   "cls": "ranger",
+   "name": "风行者",
+   "slot": "weapon",
+   "tier": 3,
+   "price": 1060,
+   "stats": {
+    "atk": 75,
+    "atkSpdPct": 0.3,
+    "basicBonus": 0.23
+   },
+   "flag": "double25",
+   "flagHits": [
+    "game.js×1"
+   ],
+   "badStats": [],
+   "dup": false
+  },
+  {
+   "id": "r_bow4",
+   "cls": "ranger",
+   "name": "追星",
+   "slot": "weapon",
+   "tier": 4,
+   "price": 1680,
+   "stats": {
+    "atk": 200,
+    "hp": 1250,
+    "critAdd": 0.15
+   },
+   "flag": "stealthkill",
+   "flagHits": [
+    "game.js×1"
+   ],
+   "badStats": [],
+   "dup": false
+  },
+  {
+   "id": "r_bow_blood",
+   "cls": "ranger",
+   "name": "饮血之弓",
+   "slot": "weapon",
+   "tier": 3,
+   "price": 1090,
+   "stats": {
+    "atk": 80,
+    "basicBonus": 0.17,
+    "basicLifesteal": 0.13
+   },
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "dup": false
+  },
+  {
+   "id": "r_armor1",
+   "cls": "ranger",
+   "name": "皮甲",
+   "slot": "armor",
+   "tier": 1,
+   "price": 100,
+   "stats": {
+    "hp": 135
+   },
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "dup": false
+  },
+  {
+   "id": "r_armor2",
+   "cls": "ranger",
+   "name": "游侠外套",
+   "slot": "armor",
+   "tier": 2,
+   "price": 340,
+   "stats": {
+    "hp": 250,
+    "spdPct": 0.12
+   },
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "dup": false
+  },
+  {
+   "id": "r_armor3",
+   "cls": "ranger",
+   "name": "影舞者",
+   "slot": "armor",
+   "tier": 3,
+   "price": 1010,
+   "stats": {
+    "dodge": 0.22,
+    "spdPct": 0.22
+   },
+   "flag": "stealthkill",
+   "flagHits": [
+    "game.js×1"
+   ],
+   "badStats": [],
+   "dup": false
+  },
+  {
+   "id": "r_boot1",
+   "cls": "ranger",
+   "name": "羽靴",
+   "slot": "boots",
+   "tier": 1,
+   "price": 110,
+   "stats": {
+    "spdPct": 0.08
+   },
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "dup": false
+  },
+  {
+   "id": "r_boot2",
+   "cls": "ranger",
+   "name": "疾风靴",
+   "slot": "boots",
+   "tier": 2,
+   "price": 340,
+   "stats": {
+    "spdPct": 0.15
+   },
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "dup": false
+  },
+  {
+   "id": "r_amulet2",
+   "cls": "ranger",
+   "name": "猎手护符",
+   "slot": "trinket",
+   "tier": 2,
+   "price": 360,
+   "stats": {
+    "critAdd": 0.1
+   },
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "dup": false
+  },
+  {
+   "id": "r_amulet3",
+   "cls": "ranger",
+   "name": "鹰眼吊坠",
+   "slot": "trinket",
+   "tier": 3,
+   "price": 980,
+   "stats": {
+    "critAdd": 0.2,
+    "critDmgAdd": 0.36
+   },
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "dup": false
+  },
+  {
+   "id": "r_vial",
+   "cls": "ranger",
+   "name": "剧毒瓶",
+   "slot": "trinket",
+   "tier": 2,
+   "price": 420,
+   "stats": {
+    "atk": 22,
+    "critAdd": 0.06
+   },
+   "flag": "poisonhit",
+   "flagHits": [
+    "game.js×1"
+   ],
+   "badStats": [],
+   "dup": false
+  },
+  {
+   "id": "r_quiver",
+   "cls": "ranger",
+   "name": "穿甲箭袋",
+   "slot": "trinket",
+   "tier": 3,
+   "price": 910,
+   "stats": {
+    "basicPen": 0.3
+   },
+   "flag": "pierce1",
+   "flagHits": [
+    "game.js×1"
+   ],
+   "badStats": [],
+   "dup": false
+  },
+  {
+   "id": "m_staff1",
+   "cls": "mage",
+   "name": "木杖",
+   "slot": "weapon",
+   "tier": 1,
+   "price": 80,
+   "stats": {
+    "ap": 15
+   },
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "dup": false
+  },
+  {
+   "id": "m_staff2",
+   "cls": "mage",
+   "name": "水晶杖",
+   "slot": "weapon",
+   "tier": 2,
+   "price": 350,
+   "stats": {
+    "ap": 45,
+    "skillDmgPct": 0.12
+   },
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "dup": false
+  },
+  {
+   "id": "m_staff3",
+   "cls": "mage",
+   "name": "大法师之杖",
+   "slot": "weapon",
+   "tier": 3,
+   "price": 1120,
+   "stats": {
+    "ap": 120
+   },
+   "flag": "freecast15",
+   "flagHits": [
+    "skills.js×2"
+   ],
+   "badStats": [],
+   "dup": false
+  },
+  {
+   "id": "m_staff4",
+   "cls": "mage",
+   "name": "星陨",
+   "slot": "weapon",
+   "tier": 4,
+   "price": 1680,
+   "stats": {
+    "ap": 200,
+    "hp": 1250
+   },
+   "flag": "burndmg50",
+   "flagHits": [
+    "game.js×1"
+   ],
+   "badStats": [],
+   "dup": false
+  },
+  {
+   "id": "m_robe1",
+   "cls": "mage",
+   "name": "法袍",
+   "slot": "armor",
+   "tier": 1,
+   "price": 100,
+   "stats": {
+    "hp": 108,
+    "ap": 15
+   },
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "dup": false
+  },
+  {
+   "id": "m_robe2",
+   "cls": "mage",
+   "name": "秘法长袍",
+   "slot": "armor",
+   "tier": 2,
+   "price": 340,
+   "stats": {
+    "hp": 210,
+    "ap": 35
+   },
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "dup": false
+  },
+  {
+   "id": "m_robe3",
+   "cls": "mage",
+   "name": "星界法袍",
+   "slot": "armor",
+   "tier": 3,
+   "price": 1040,
+   "stats": {
+    "hp": 360,
+    "ap": 80
+   },
+   "flag": "manashield",
+   "flagHits": [
+    "game.js×1"
+   ],
+   "badStats": [],
+   "dup": false
+  },
+  {
+   "id": "m_hat1",
+   "cls": "mage",
+   "name": "法师帽",
+   "slot": "helm",
+   "tier": 1,
+   "price": 100,
+   "stats": {
+    "ap": 10,
+    "skillDmgPct": 0.05
+   },
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "dup": false
+  },
+  {
+   "id": "m_hat2",
+   "cls": "mage",
+   "name": "智慧之冠",
+   "slot": "helm",
+   "tier": 2,
+   "price": 350,
+   "stats": {
+    "ap": 30,
+    "cdrPct": 0.1,
+    "skillDmgPct": 0.08
+   },
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "dup": false
+  },
+  {
+   "id": "m_gem",
+   "cls": "mage",
+   "name": "蓝宝石",
+   "slot": "trinket",
+   "tier": 2,
+   "price": 360,
+   "stats": {
+    "apPct": 0.08,
+    "skillDmgPct": 0.06
+   },
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "dup": false
+  },
+  {
+   "id": "m_heart",
+   "cls": "mage",
+   "name": "奥术之心",
+   "slot": "trinket",
+   "tier": 3,
+   "price": 1090,
+   "stats": {
+    "apPct": 0.25,
+    "critAdd": 0.15
+   },
+   "flag": null,
+   "flagHits": null,
+   "badStats": [],
+   "dup": false
+  },
+  {
+   "id": "m_tome",
+   "cls": "mage",
+   "name": "燃烧法典",
+   "slot": "trinket",
+   "tier": 3,
+   "price": 980,
+   "stats": {
+    "ap": 50,
+    "dotDmgPct": 0.25
+   },
+   "flag": "burndmg50",
+   "flagHits": [
+    "game.js×1"
+   ],
+   "badStats": [],
+   "dup": false
+  },
+  {
+   "id": "m_orb",
+   "cls": "mage",
+   "name": "冰霜宝珠",
+   "slot": "trinket",
+   "tier": 2,
+   "price": 390,
+   "stats": {
+    "ap": 30,
+    "ccDurPct": 0.15
+   },
+   "flag": "slow50",
+   "flagHits": [
+    "game.js×1"
+   ],
+   "badStats": [],
+   "dup": false
+  }
+ ],
+ "allow": [
+  "ap",
+  "apPct",
+  "arcanesurge",
+  "atk",
+  "atkFromDef",
+  "atkPct",
+  "atkSpdPct",
+  "basicBonus",
+  "basicLifesteal",
+  "basicPen",
+  "ccDurPct",
+  "cdrPct",
+  "chargeMaxPct",
+  "chargeSpdPct",
+  "critAdd",
+  "critDmgAdd",
+  "critHeal",
+  "def",
+  "defPct",
+  "dmgPct",
+  "dmgTakenPct",
+  "dodge",
+  "dotDmgPct",
+  "expPct",
+  "focusstack",
+  "goldPct",
+  "heavyDmg",
+  "heavyHeal",
+  "highhp",
+  "hp",
+  "hpPct",
+  "killHeal",
+  "killspeed",
+  "lifesteal",
+  "managuard",
+  "miniblastDmg",
+  "radiusPct",
+  "rangePct",
+  "regenPct",
+  "resMax",
+  "resPct",
+  "resRegenAdd",
+  "resRegenPct",
+  "resonance",
+  "shieldPct",
+  "skillDmgPct",
+  "spd",
+  "spdPct",
+  "spellLifesteal",
+  "spellPen",
+  "staminaMax",
+  "thorns",
+  "volleyDmg",
+  "volleyN",
+  "weakamp"
+ ]
+}

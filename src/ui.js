@@ -112,6 +112,7 @@
     if (st.dist) out.push(['位移', Math.round(st.dist) + 'px']);
     if (st.dur) out.push(['持续', st.dur + 's']);
     if (st.count && st.count > 1) out.push(['数量', '×' + st.count]);
+    if (st.spikes) out.push(['冰锥', st.spikes + ' 根']);
     if (sk.range) out.push(['射程', sk.range + 'px']);
     return out;
   }
@@ -500,7 +501,7 @@
       '<div class="cdx-rule"><i>持续 / 控制 / 位移</i><b>+5% / 级</b><span>眩晕、减速、位移距离都受益</span></div>' +
       '<div class="cdx-rule"><i>数量</i><b>每 2 级 +1</b><span>只作用于多发、多段的技能</span></div>' +
       '</div>' +
-      '<div class="cdx-callout"><b>例外：</b>闪电链每级 +45%，奥术飞弹 +25%，陨石 +12%。成长率不同，以卡片上的 Lv.1 → Lv.5 为准。</div>' +
+      '<div class="cdx-callout"><b>例外：</b>闪电链每级 +19%，奥术飞弹 +25%，陨石 +12%。成长率不同，以卡片上的 Lv.1 → Lv.5 为准。</div>' +
       '<div class="cdx-h"><span>解锁与升级</span><em>金币只用于升级</em></div>' +
       '<div class="cdx-eco">' +
       '<div class="cdx-rule"><i>激活小技能</i><b>3 技能点</b><span>装配到 Q / E / F</span></div>' +
@@ -1260,8 +1261,11 @@
       ['击杀', run.kills],
       ['用时', D.fmtTime(run.elapsed || 0)],
       ['最后一击', info.killer],
-      ['伤害来源', src || '—']
+      ['伤害来源', src || '—'],
+      ['尝试', '第 ' + ((run.retries || 0) + 1) + ' 次']
     ]);
+    var hint = $('dead-hint');
+    if (hint) hint.textContent = '敌人配置保持不变 · 从进关时的状态重来' + ((run.retries || 0) > 0 ? '（本关已重试 ' + run.retries + ' 次）' : '');
     show('dead');
   }
 
@@ -1747,8 +1751,9 @@
     $('btn-pause-help').onclick = function () { helpBack = 'pause'; showHelp(); };
 
     /* 结算 */
-    $('btn-retry').onclick = function () { showSelect(); };
-    $('btn-dead-title').onclick = function () { show('title'); G.state = 'title'; };
+    $('btn-retry').onclick = function () { if (!G.retryStage || !G.retryStage()) showSelect(); };
+    $('btn-dead-abandon').onclick = function () { G.abandon(); };
+    $('btn-dead-title').onclick = function () { if (G.exitToTitle) G.exitToTitle(); else { show('title'); G.state = 'title'; } };
     $('btn-clear-title').onclick = function () { show('title'); G.state = 'title'; };
 
     /* 事件结果 */
