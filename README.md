@@ -1,6 +1,6 @@
 # 下落 / Descent
 
-实时俯视动作 roguelite。零后端、零构建、零依赖：双击 `index.html` 就能玩，一局约 80–100 分钟。
+实时俯视动作 roguelite。零后端、零构建、零依赖：clone后双击 `index.html` 就能玩；在线玩：[下落 · Descent](https://69suifuqiangduikang.github.io/game/)
 
 ## 怎么开始
 
